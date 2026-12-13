@@ -1,8 +1,18 @@
-[gd_scene load_steps=4 format=3 uid="uid://player001"]
+[gd_scene load_steps=8 format=3 uid="uid://player001"]
 
 [ext_resource type="Script" path="res://scripts/player/player_controller.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/player/weapon_manager.gd" id="2_weapon"]
 [ext_resource type="Script" path="res://scripts/player/player_hud.gd" id="3_hud"]
+
+[ext_resource type="Shader" path="res://resources/shaders/print.gdshader" id="4_ink"]
+
+[sub_resource type="ShaderMaterial" id="Ink"]
+render_priority = -100
+shader = ExtResource("4_ink")
+
+[sub_resource type="QuadMesh" id="Page"]
+material = SubResource("Ink")
+size = Vector2(2, 2)
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_capsule"]
 radius = 0.4
@@ -80,3 +90,9 @@ color = Color(1, 0.3, 0.3, 1)
 
 [node name="PlayerHUD" type="CanvasLayer" parent="."]
 script = ExtResource("3_hud")
+
+[node name="ComicPrint" type="MeshInstance3D" parent="Camera3D"]
+cast_shadow = 0
+position = Vector3(0, 0, -1)
+extra_cull_margin = 4.0
+mesh = SubResource("Page")

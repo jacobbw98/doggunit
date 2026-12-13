@@ -1,10 +1,12 @@
 # Doggun'it - Project Wiki
 
-> **4D Low-Poly FPS Roguelike** built in Godot 4.5.1
+> **4D Low-Poly FPS Roguelike** for Godot 4.5.1 and 4.8 (Forward+)
 
 ---
 
 ## Table of Contents
+
+**[Five-floor campaign and playtest guide](#five-floor-campaign)**
 
 1. [Project Overview](#project-overview)
 2. [Current Status](#current-status)
@@ -16,6 +18,43 @@
 8. [How To Guide](#how-to-guide)
 
 ---
+
+## Five-floor campaign
+
+Press **F5** and start a walk from the menu. Seed **20260929** reproduces a seven-chamber Burrow and six playable planets. Use **WASD** and the mouse to move and look, **Space** to jump, **Ctrl** to slide, **1–3** to switch pups, left click to bark and **R** to reload. **Esc** opens the pause inventory. The mint marker shows your current stop on the opening map. Gold marks the next one.
+
+| Floor | Route | How to advance |
+| --- | --- | --- |
+| 1 · Burrow | Five to seven flat, tiled chambers connected by short passages. The seed selects turns, length and beetle positions. | Strafe when a Jellybug crouches. Clear each group to open its paw gate. Follow the numbers. The final clear shrinks the player. |
+| 2 · Sphere Soup | Four to six convex worlds amid changing cross-sections of hyperspheres. Gravity points toward the local center. | Clear each shell encounter, then approach the pink ring from the route side. Blue leads back. Follow the bearing in the HUD if the ring is over the horizon. |
+| 2 · King Click | The crowned giant on the last planet has 620 HP. | Dodge sideways during the windup. At half health the king charges faster and sends a ring along the surface. Jump the ring. Defeat the king to collapse the planet and enter the singularity. |
+| 3–5 · Interior worlds | The original forest run with its three difficulty steps, items, shops, secrets and alpha encounters. Gravity points outward. | Collect drops and use **F** in the cleared alpha room. The third alpha ends the walk after you confirm. |
+
+The opening grants one bone per foe, heals up to eight HP on a clear and refills magazines between stages. The same player, dogs, score, currency and seed continue into the forest. Later item and shop rules apply there. A retry starts a new walk.
+
+### How the stages fit together
+
+- The menu opens [campaign.tscn](scenes/levels/campaign.tscn). Its inherited RunManager enables the opening. Launching [procedural_level.tscn](scenes/levels/procedural_level.tscn) directly still starts a standalone three-floor forest run for development.
+- [Opening](scripts/campaign/opening.gd) builds both stages with a private random generator. The second seed stream is independent of dungeon combat. The background slices use radius √(R² − ΔW²) and disappear outside their W extent. The colored route planets are the walkable worlds.
+- [SurfacePortal](scripts/campaign/surface_portal.gd) reuses PortalDoor's ring, swept crossing, paired seals and traversal assistance. Separated planets require a transformation between tangent frames. It maps position, velocity, heading and shot direction into the receiver and updates W. Inside the forest, touching rooms retain continuous XYZ and change W only.
+- [Critter](scripts/campaign/critter.gd) drives alternating feet, windup squash, claw motion, dashes, hit flashes and the second-phase wave. The wave follows a circle of constant angular distance from impact.
+- [RunManager](scripts/game/run_manager.gd) uses `display_floor()` for the HUD. Forest `current_floor` stays 1–3 to preserve existing seeds, difficulty and rewards.
+
+### Movement and art
+
+Ground acceleration is 105 units/s² and braking is 130 units/s² at the default speed of 8 units/s. A jump press waits up to 110 ms for landing. A 75 ms grace window covers a late press after leaving a ledge. The player controller keeps slide and bunny-hop momentum. Only the held pup sways with stride, vertical velocity and switching, so the camera stays steady.
+
+The Forward+ renderer uses [print.gdshader](resources/shaders/print.gdshader) for tonal bands, depth contours and normal creases, [peppermint.gdshader](resources/shaders/peppermint.gdshader) for tiled stone and patterned planets, and [event_horizon.gdshader](resources/shaders/event_horizon.gdshader) for the final collapse. Keep FXAA enabled for gameplay. The multisampled depth and normal buffers produced missing outlines on the tested software Vulkan renderer.
+
+Editable models live in [assets/campaign/source](assets/campaign/source). To rebuild with [Sculta](https://github.com/wrong-nebula/sculta) 0.4.6, run the following from the repository root with its CLI on PATH. Replace `pincher` with `jellybug` or `paw` as needed.
+
+```sh
+sculta eval --strict --scene --out assets/campaign/pincher.glb assets/campaign/source/pincher.sculta
+godot --headless --import
+godot --headless --fixed-fps 60 --script tests/campaign_regression.gd
+```
+
+Keep the foot and claw names and pivot locations when editing. The paw emblem is shared by the gate and Mappo's collar. The collar accessory is added by the mascot adapter so the original jaw animation stays intact. The automated campaign check walks the exits, tests starter hits, checks W transfer for shots and the player, and verifies the collapse and inventory handoff. It uses scripted damage to clear groups. For a full combat balance check, play through the seed above without debug assists.
 
 ## Project Overview
 
@@ -100,11 +139,11 @@ an appropriately licensed checkpoint or separate permission from its authors.
 
 ---
 
-## Current Review Build — 2026-10-02
+## Forest development notes — 2026-10-02
 
 **Playtest build approved by Jacob for GitHub publication on October 9, 2026.** The October 2 notes below describe the earlier baseline; current catalog and combat behavior is documented above.
 
-Portal traversal must remain continuous, like walking through a doorway. Portal crossing changes W and room ownership only; it never relocates XYZ or applies a launch velocity. Preserve that contract in future edits.
+Inside the forest, portal traversal must remain continuous, like walking through a doorway. Portal crossing changes W and room ownership only; it never relocates XYZ or applies a launch velocity. Preserve that contract in future edits.
 
 The documented bugs are addressed:
 - Imported GLB transforms are preserved and each model is centered/grounded inside its own pivot before aligning to the sphere. Nine models validated on six axes and rendered for inspection.
@@ -135,7 +174,7 @@ Room rewards use physical pedestals during play. Free items are collected automa
 
 Enemies burst larger, softly glowing bone pickups outward for 1.15 seconds before attraction begins. Four shape variants are aesthetic only; white bones are worth 1, silver 5, and gold 10. Base payouts are 1–3 for grunt/rusher, 3–6 for sniper, 5–9 for brute, and 20–35 for boss; health tiers can increase payouts, with later-floor scaling of 1.0/1.3/1.6. Native and externally spawned enemies receive death hooks immediately, including a kill in their spawn frame. Drops and interactions respect their owning room and W layer. Slot spins cost 3 bones: 49% nothing, 20% an item pedestal, 30% a 5- or 10-bone payout, and 1% an explosion that destroys the machine and credits 100 bones.
 
-**F** buys shop items, spins slots, or leaves a cleared boss room; walk near free items to collect them. **E** activates the equipped item; **G** throws a bomb; **Q** toggles sniffing. Bombs fuse for 1.8 seconds, deal 85 explosive damage within 5 units with 55% linear distance falloff, and deal 20 damage to a player within 3 units. Keys currently have no use. The HUD and pause inventory show bones, bombs, keys, active readiness, and passive ownership. Boss death leaves gameplay running so drops can be collected before choosing F to advance or finish. Collected inventory persists between floors and resets with a new run; world drops are cleared when regenerating a floor.
+**F** buys shop items, spins slots, or leaves a cleared boss room; walk near free items to collect them. **E** activates the equipped item; **G** throws a bomb; **Q** toggles sniffing. Bombs fuse for 1.8 seconds, deal 85 explosive damage within 5 units with 55% linear distance falloff, and deal 20 damage to a player within 3 units. Keys open locked rooms. The HUD and pause inventory show bones, bombs, keys, active readiness, and passive ownership. Boss death leaves gameplay running so drops can be collected before choosing F to advance or finish. Collected inventory persists between floors and resets with a new run; world drops are cleared when regenerating a floor.
 
 All 17 suites in `tests/run_checks.ps1` pass, covering item ownership, active swapping/cooldowns, walking pickups and real F-key interactions, pedestal choices, shop/slot clearance from every portal across 120 layouts, Mildred's three-box height and gaze tracking, slot probabilities/jackpot, live enemy bone drops and attraction, bombs, floor persistence, and the existing combat/portal/Mappo checks.
 
@@ -145,6 +184,7 @@ All 17 suites in `tests/run_checks.ps1` pass, covering item ownership, active sw
 
 | Feature | Description |
 |---------|--------------|
+| Opening | Seeded beetle dungeon, convex planets, two-phase crab boss and singularity transition |
 | Core 4D Math | `Vector4D`, `Matrix4x4D`, `Isocline`, `Transform4D` |
 | 4D Geometry | `Object4D`, `Collider4D`, `Hypersphere4D`, `KleinBottle4D` |
 | 4D Physics | `Physical4D`, `SurfaceWalker4D` with sticky gravity |
@@ -190,7 +230,7 @@ All 17 suites in `tests/run_checks.ps1` pass, covering item ownership, active sw
 - [x] Secret rooms at different W values in 4D — Q sniff reveals a nearby seamless doorway
 - [x] More enemy types — grunt, rusher, sniper, brute
 - [x] Boss encounters — The Big Bad Good Boy, telegraphed volleys and enraged second phase
-- [x] Roguelike progression system — three floors, encounter rewards, stacking items, victory/defeat, persistent records
+- [x] Roguelike progression system — five floors, encounter rewards, stacking items, victory/defeat, persistent records
 - [x] Add absurd pet-themed items — 13 items across global, dog inclusive, and active families, with world pedestals and bomb/key consumables
 - [x] Add shop and gambling economies — bone drops, Mildred's shop, and slot machines
 - [x] Add a Menu screen — seeded start, controls, pause/inventory, floor completion, result screens
@@ -447,6 +487,7 @@ initial_w = 0.0
 
 | Date | Version | Changes |
 |------|---------|---------|
+| 2026-12-13 | Campaign | Burrow, Sphere Soup, King Click, ink shading and responsive movement |
 | 2025-12-05 | 0.1.0 | Initial 4D engine port from Engine4D |
 | 2025-12-05 | 0.1.1 | Added smooth scrolling, spawn commands, dynamic W limits |
 | 2025-12-05 | 0.1.2 | Added Enemy4D with SurfaceWalker4D integration |
@@ -479,7 +520,7 @@ initial_w = 0.0
 
 ## W-Axis Portal System
 
-### Current implementation (2026-09-29)
+### Interior implementation (2026-09-29)
 
 Each connected pair of spheres meets at a shared doorway. The player physically walks through this aperture. Swept signed-plane detection commits the destination W value and room ownership without modifying position or velocity. Both source and receiving apertures stay open across the crossing; player physics owns the sole movement step. Gravity orientation is transported through the transition so forward input stays forward.
 

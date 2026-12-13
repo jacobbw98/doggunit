@@ -7,6 +7,12 @@ signal floor_completed()
 signal status_changed()
 signal pickup_message(text: String)
 
+@export var include_opening := false
+var opening: Node3D
+
+func display_floor() -> int:
+	return opening.stage if opening else current_floor + (2 if include_opening else 0)
+
 @export var max_floors: int = 3
 ## Each enemy rolls once to release the breed and weapon type it carried.
 @export_range(0.0, 1.0, 0.001) var gun_drop_chance: float = 0.05
@@ -64,6 +70,11 @@ func start_new_run() -> void:
 		player.weapon_manager.weapon_switched.connect(_on_stat_dog_changed)
 	_apply_player_modifiers()
 	_give_starting_pups()
+	if include_opening:
+		opening = preload("res://scripts/campaign/opening.gd").new()
+		add_child(opening)
+		opening.begin(self)
+		return
 	await _generate_floor()
 
 func _give_starting_pups() -> void:
@@ -122,6 +133,8 @@ func _process(delta: float) -> void:
 	if loading:
 		return
 	_tick_inventory(delta)
+	if opening:
+		return
 	_sync_encounters(delta)
 	_sync_combat_locks()
 	# Include enemies added outside the encounter spawner, and enemies removed
@@ -662,9 +675,11 @@ func get_floor_difficulty_multiplier() -> float:
 	return 1.0 + (current_floor - 1) * 0.3
 
 func get_status_text() -> String:
+	if opening:
+		return opening.status()
 	if loading:
 		return "Sniffing out a new dimension..."
 	var room = generator.get_room(current_room_id)
 	var room_name: String = RoomTypes.ROOM_NAMES.get(room.room_type, "Unknown") if room else "Between rooms"
 	var remaining: int = room_enemy_counts.get(current_room_id, room_states.get(current_room_id, {}).get("remaining", 0))
-	return "FLOOR %d / %d  ·  %s  ·  %d hostile%s\nSEED %d  ·  %d treats  ·  SCORE %d" % [current_floor, max_floors, room_name, remaining, "s" if remaining != 1 else "", GameManager.run_seed, run_modifiers.size(), GameManager.current_score]
+	return "FLOOR %d / %d  ·  %s  ·  %d hostile%s\nSEED %d  ·  %d treats  ·  SCORE %d" % [display_floor(), max_floors + (2 if include_opening else 0), room_name, remaining, "s" if remaining != 1 else "", GameManager.run_seed, run_modifiers.size(), GameManager.current_score]

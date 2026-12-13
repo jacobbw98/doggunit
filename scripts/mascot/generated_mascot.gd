@@ -80,6 +80,13 @@ func rebuild_model() -> void:
 	normalized_bounds = placement.transform * source_bounds
 	_head_root = imported_model.find_child("HeadRoot", true, false) as Node3D
 	set_neck_extension(_neck_extension)
+	if _head_root:
+		# Enamel pin at the back of the mint collar, in imported model units.
+		var pin := preload("res://assets/campaign/paw.glb").instantiate()
+		imported_model.add_child(pin)
+		pin.rotation.y = PI
+		pin.scale = Vector3.ONE * .093
+		pin.position = Vector3(0,.793,.007)
 
 
 func _soften_materials(node: Node) -> void:
@@ -148,7 +155,13 @@ func _process(delta: float) -> void:
 	var idle := maxf(idle_strength, 0.0) if animate else 0.0
 	var pulse := sin((_bark_time / 0.30) * PI) if _bark_time > 0.0 else 0.0
 	body_root.scale = Vector3(1.0, 1.0 + sin(_time * 1.9) * 0.006 * idle + pulse * 0.012, 1.0)
-	body_root.rotation.x = pulse * 0.025
+	body_root.rotation.x = pulse * 0.048
+	if _head_root and animate:
+		# Rotate around the collar while keeping the jaw and face markers together.
+		var tilt := sin(_time * 1.35) * maxf(0.,sin(_time * .84)) * .115 * idle
+		_head_root.rotation.z = tilt
+		var pivot := Vector3(0,.75,-.23)
+		_head_root.position = Vector3.UP * _neck_extension / normalization_scale + pivot - _head_root.basis * pivot
 
 # The jaw pivot and face anchors share this rigid root. Moving it preserves
 # the imported materials, the mouth animation and the tail silhouette.

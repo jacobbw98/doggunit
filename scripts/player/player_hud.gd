@@ -66,6 +66,10 @@ func _create_ui() -> void:
 	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	main_container.add_child(ammo_label)
 	
+	for caption in [health_title, health_label, ammo_label]:
+		caption.add_theme_color_override("font_outline_color", Color("170f2e"))
+		caption.add_theme_constant_override("outline_size", 5)
+
 	# Gun slots (bottom center)
 	var slots_container := HBoxContainer.new()
 	slots_container.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)

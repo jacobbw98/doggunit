@@ -1,12 +1,7 @@
-If you want to just test it you can clone the repository from git
+# Doggun’it
 
-Download Godot
+A five-floor first-person roguelike about a pack of dogs, a beetle dungeon, a giant crab and some peculiar gravity.
 
-open the folder containing the game
+Open `project.godot` with Godot 4.5.1 or 4.8 using Forward+ and press **F5**. Leave the seed blank for a new walk or try **20260929**. The main menu starts the full campaign.
 
-press f5
-
-
-you can open terminal with `
-
-a list of commands is in the POJECT_WIKI
+See the [project wiki](PROJECT_WIKI.md#five-floor-campaign) for controls, route details, Sculta model sources and testing. Backtick or **F1** opens the [debug console](PROJECT_WIKI.md#debug-console).

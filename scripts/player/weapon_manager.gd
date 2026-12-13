@@ -29,8 +29,24 @@ func _ready() -> void:
 	else:
 		print("[WeaponManager] Gun holder found: %s" % gun_holder.name)
 
-func _process(_delta: float) -> void:
+var stride := 0.0
+var draw_time := 0.0
+
+func _process(delta: float) -> void:
 	_handle_weapon_switch_input()
+	var carrier := get_parent().get_parent() as CharacterBody3D
+	if not carrier or gun_holder == self:
+		return
+	# Animate the holder, leaving the camera and each pup's authored clips alone.
+	var motion := carrier.global_basis.inverse() * carrier.velocity
+	var pace := minf(1.25, Vector2(motion.x, motion.z).length() / 8.0)
+	stride += delta * (1.8 + 8.0 * pace)
+	draw_time = maxf(0, draw_time - delta)
+	var draw := sin(draw_time * PI / 0.24)
+	var offset := Vector3(sin(stride) * pace * 0.013, cos(2 * stride) * (0.002 + pace * 0.009) - draw * 0.078, draw * 0.035)
+	var weight := 1.0 - exp(-19 * delta)
+	gun_holder.position = gun_holder.position.lerp(offset, weight)
+	gun_holder.rotation = gun_holder.rotation.lerp(Vector3(clampf(-motion.y * 0.009,-0.12,0.12),0,draw * 0.19 - motion.x * 0.009),weight)
 
 func _handle_weapon_switch_input() -> void:
 	if Input.is_action_just_pressed("weapon_1"):
@@ -55,6 +71,7 @@ func switch_to_weapon(index: int) -> void:
 	
 	# Show new gun
 	current_gun_index = index
+	draw_time = 0.24
 	guns[current_gun_index].visible = true
 	
 	weapon_switched.emit(current_gun_index, guns[current_gun_index])

@@ -1,10 +1,14 @@
 # Doggun'it — playtest build
 
+The menu now starts the [five-floor campaign](PROJECT_WIKI.md#five-floor-campaign). Test seed **20260929** for a seven-room dungeon and six outer planets before the forest. Check the pink forward rings and blue returns, then sidestep King Click and jump his second-phase waves. The forest starts automatically after the collapse.
+
+## Earlier forest playtest
+
 2026-10-09. Jacob approved publishing this gameplay version to GitHub. It includes the mossy forest, 20 dolphin enemies, 20 collectible dog breeds, the expanded item catalogs, stacking freeze chance, key-locked shops/item rooms, and UniMate reload animations balanced for initial sustained DPS. The latest mechanics and animation licensing are documented in [PROJECT_WIKI.md](PROJECT_WIKI.md) and [data/ITEM_CATALOG.md](data/ITEM_CATALOG.md). All 24 regression suites passed, with affected checks rerun after the final fixes.
 
 The October 2 review notes below describe the earlier baseline. Existing Godot AI plugin updates are separate from this gameplay work; Godot regenerates editor caches when importing the project.
 
-## Play
+## Forest controls and progression
 
 Press **F5** in Godot to open the new menu. Choose a seed to reproduce a layout, or leave it blank. Suggested test seed: **20260929**.
 
@@ -20,7 +24,7 @@ Walk through colored doors, clear encounters, and walk near free pedestal items 
 
 Doors seal while enemies remain in either connected room and reopen after the last enemy dies. Locked doors retain their glow; open doorways have no tinted or glowing surface, so the destination is fully visible. A door closing behind a new encounter lets the entering player finish crossing naturally. Hidden secret door discovery remains separate from combat locks.
 
-## Fixes
+## Interior fixes
 
 - Decoration normalization preserves imported mesh transforms; trees, rocks, houses, and wells stand upright and rest on the interior surface.
 - Generation guarantees a connected graph and validates room placement. All door-linked spheres physically adjoin; arbitrary long-distance links are gone.

@@ -390,14 +390,14 @@ func _create_status_visuals(body: Node3D) -> void:
 func _process(delta: float) -> void:
 	if _dead or frozen_timer > 0.0 or stunned_timer > 0.0:
 		return
-	_visual_clock += delta
+	_visual_clock += delta * (1.0 + minf(velocity.length() * 0.09, 1.2))
 	if _dolphin_model:
-		_dolphin_model.position.y = sin(_visual_clock * 2.6) * 0.035
+		_dolphin_model.position.y = sin(_visual_clock * 3.2) * 0.085
 		_gun_root.position.y = (_slice_offsets[_gun_root].y + _dolphin_model.position.y) * _slice_scale
 	for fin in _animated_fins:
 		if is_instance_valid(fin):
 			var rest: Vector3 = fin.get_meta("rest_rotation", Vector3.ZERO)
-			fin.rotation = rest + Vector3(sin(_visual_clock * 5.0) * 0.06, 0, 0)
+			fin.rotation = rest + Vector3(sin(_visual_clock * 6.4 + 0.6) * 0.19, 0, 0)
 
 func _create_collision() -> void:
 	var collision := CollisionShape3D.new()

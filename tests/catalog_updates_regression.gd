@@ -112,9 +112,10 @@ func _run() -> void:
 	# Let the audio mixer release the one-shot playback before engine shutdown.
 	var horn := run.get_node_or_null("AirHornSound")
 	if is_instance_valid(horn):
-		horn.stop()
-		horn.queue_free()
-		await create_timer(0.10).timeout
+		var deadline := Time.get_ticks_msec() + 2000
+		while is_instance_valid(horn) and Time.get_ticks_msec() < deadline:
+			await process_frame
+		check(not is_instance_valid(horn), "Air horn must release its player after playback")
 	bone.free()
 	enemy.queue_free()
 	await process_frame

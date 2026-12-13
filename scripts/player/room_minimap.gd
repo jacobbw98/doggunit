@@ -89,6 +89,9 @@ func _draw() -> void:
 	box.set_corner_radius_all(14)
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var font := ThemeDB.fallback_font
+	if run and run.opening:
+		_draw_route(font)
+		return
 	draw_string(font, Vector2(18, 29), "ROOM MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, KennelUI.CREAM)
 	draw_string(font, Vector2(18, size.y - 17), "● YOU   ○ EXPLORED   YELLOW: AIM", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, KennelUI.MINT)
 	var points := get_map_positions()
@@ -115,3 +118,30 @@ func _draw() -> void:
 			draw_arc(p, 15, 0, TAU, 28, KennelUI.CREAM, 2, true)
 		if graph[id].type == RoomTypes.Type.BOSS:
 			draw_string(font, p + Vector2(-4, -13), "B", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ff7a7a"))
+
+func _draw_route(font: Font) -> void:
+	var route = run.opening
+	var exterior: bool = route.stage == 2
+	var title := "SPHERE SOUP    W %+.0f" % run.player.position_4d.w if exterior else "BURROW   /   ROUTE"
+	draw_string(font,Vector2(20,32),title,HORIZONTAL_ALIGNMENT_LEFT,-1,18,KennelUI.CREAM)
+	draw_string(font,Vector2(20,size.y-20),"MINT   YOU      •      GOLD   NEXT",HORIZONTAL_ALIGNMENT_LEFT,-1,14,KennelUI.MINT)
+	var bounds := Rect2(Vector2.ZERO,Vector2.ZERO)
+	var points: Array[Vector2] = []
+	for i in route.centers.size():
+		var c: Vector3 = route.centers[i]
+		var point := Vector2(i,0) if exterior else Vector2(c.x,c.z)/22.
+		bounds = bounds.expand(point)
+		points.append(point)
+	var zoom := minf((size.x-72)/maxf(1,bounds.size.x),156/maxf(1,bounds.size.y))
+	for i in points.size():
+		points[i] = size*.5 + (points[i]-bounds.get_center())*zoom
+	if points.size() > 1:
+		draw_polyline(points,Color("597086"),4,true)
+	for i in points.size():
+		var tint := KennelUI.MINT if i == route.index else (KennelUI.GOLD if i == route.index+1 else Color("7894a8"))
+		draw_circle(points[i],15,tint)
+		draw_string(font,points[i]+Vector2(-5,6),str(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("17273b"))
+	if not exterior and route.index >= 0:
+		var facing: Vector3 = run.player.sphere_facing
+		var dir := Vector2(facing.x,facing.z)
+		draw_line(points[route.index]+dir*15,points[route.index]+dir*24,KennelUI.MINT,5,true)

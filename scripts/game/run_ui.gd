@@ -114,6 +114,9 @@ func _ready() -> void:
 	boss_bar.show_percentage = false
 	boss_box.add_child(boss_bar)
 	boss_bar.hide()
+	for caption in [status, currency, boss_label, hint, pickup_notice]:
+		caption.add_theme_color_override("font_outline_color", Color("170f2e"))
+		caption.add_theme_constant_override("outline_size", 6)
 	overlay = ColorRect.new()
 	overlay.color = Color(0.025, 0.055, 0.085, 0.96)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -132,6 +135,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not run:
 		return
+	visible = not run.opening or not run.opening.changing or not modal.is_empty()
 	status.text = run.get_status_text()
 	currency.text = "BONES  %d     BOMBS  %d     KEYS  %d" % [run.bones, run.bombs, run.keys]
 	active_name.text = run.active_item.get("name", "Empty slot")
@@ -179,7 +183,11 @@ func _process(delta: float) -> void:
 		item_details.size.y = item_details.get_combined_minimum_size().y
 	var trail: String = run.generator.get_secret_hint() if not run.loading else ""
 	hint.text = "WALK INTO ITEMS    •    F  DOGS / SHOP / SLOTS / LOCKS    •    E  ACTIVE    •    G  BOMB\nR  RELOAD    •    Q  SNIFF: %s    •    ESC  PAUSE" % ("ON" if run.generator.secret_scan_enabled else "OFF")
-	if not trail.is_empty():
+	if run.opening:
+		hint.text = run.opening.hint()
+		if run.opening.changing or run.opening.remaining > 0:
+			pickup_notice.hide()
+	elif not trail.is_empty():
 		hint.text += "\n" + trail
 	boss_label.text = ""
 	boss_bar.hide()
@@ -230,7 +238,7 @@ func _begin_modal(kind: String, title: String, subtitle: String) -> void:
 	for child in content.get_children():
 		content.remove_child(child)
 		child.queue_free()
-	content.add_child(KennelUI.label("DOGGUN'IT   /   FLOOR %d" % run.current_floor, 18, KennelUI.MINT))
+	content.add_child(KennelUI.label("DOGGUN'IT   /   FLOOR %d" % run.display_floor(), 18, KennelUI.MINT))
 	content.add_child(KennelUI.label(title, 46))
 	content.add_child(KennelUI.label(subtitle, 23, KennelUI.GOLD))
 	overlay.show()
@@ -300,7 +308,7 @@ func _hide_modal() -> void:
 
 func _show_floor_complete() -> void:
 	_begin_modal("floor", "ALPHA DOWN. TAIL UP.", "Your treats carry forward. The next dimension bites a little harder.")
-	var next := KennelUI.button("SNIFF OUT FLOOR %d   →" % (run.current_floor + 1), _next_floor)
+	var next := KennelUI.button("SNIFF OUT FLOOR %d   →" % (run.display_floor() + 1), _next_floor)
 	content.add_child(next)
 	next.grab_focus()
 

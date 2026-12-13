@@ -16,15 +16,15 @@ signal position_4d_changed(pos: Vector4D)
 
 @export_group("Movement Feel")
 ## Ground acceleration rate (units/sec²) - higher = snappier
-@export var acceleration: float = 50.0
+@export var acceleration: float = 105.0
 ## Ground deceleration rate (units/sec²) - higher = faster stops
-@export var deceleration: float = 60.0
+@export var deceleration: float = 130.0
 ## Air acceleration - lower than ground for less floaty air control
-@export var air_acceleration: float = 10.0
+@export var air_acceleration: float = 28.0
 ## Air deceleration - lower for momentum preservation in air
 @export var air_deceleration: float = 5.0
 ## Gravity multiplier - higher = faster falls, snappier jumps
-@export var gravity_multiplier: float = 2.0
+@export var gravity_multiplier: float = 3.0
 ## Fall gravity extra multiplier - makes apex feel snappier
 @export var fall_gravity_multiplier: float = 1.5
 ## Velocity below this snaps to zero for crisp stops
@@ -142,6 +142,25 @@ func _unhandled_input(event: InputEvent) -> void:
 			position_4d.w -= 0.2
 			_sync_4d_position()
 
+# Set only on convex worlds. Interior rooms still own their portal cutouts.
+var planet: Node3D
+var jump_buffer := 0.0
+var edge_grace := 0.0
+
+func reset_motion(up: Vector3, facing: Vector3) -> void:
+	current_gravity_up = up
+	up_direction = up
+	sphere_facing = facing
+	global_basis = Basis.looking_at(facing, up)
+	camera.rotation = Vector3.ZERO
+	velocity = Vector3.ZERO
+	external_velocity = Vector3.ZERO
+	current_momentum = 0.0
+	is_sliding = false
+	jump_buffer = 0.0
+	edge_grace = 0.0
+	was_grounded_last_frame = false
+
 func _physics_process(delta: float) -> void:
 	freezing_hit_window -= delta
 	if freezing_hit_window < -0.000001:
@@ -203,6 +222,13 @@ func _physics_process_3d(delta: float, direction: Vector3, speed: float, raw_inp
 		sphere_facing = -global_transform.basis.z
 		return
 	
+	jump_buffer = maxf(0.0, jump_buffer - delta) if controls_enabled else 0.0
+	if controls_enabled and Input.is_action_just_pressed("jump"):
+		jump_buffer = 0.11
+	if is_instance_valid(planet) or not get_tree().has_group("room_spheres_4d"):
+		_move_open_surface(delta, raw_input, speed)
+		return
+
 	# Find which room sphere we're in (if any)
 	# Use generous detection to include portal transition zones
 	var current_room: Node = null
@@ -261,11 +287,13 @@ func _physics_process_3d(delta: float, direction: Vector3, speed: float, raw_inp
 		var dist_to_wall := room_radius - global_position.distance_to(room_center)
 		
 		# Use a grounded threshold that works with our clamp buffer
-		var grounded_threshold := 3.0 * size_multiplier
-		var is_grounded := dist_to_wall < grounded_threshold
+		var grounded_threshold := GROUND_CLEARANCE * size_multiplier + 0.075
+		var is_grounded := dist_to_wall < grounded_threshold and velocity.dot(surface_up) < 0.5
 		
 		# Check if player is in a portal hole (for physics exemptions)
 		var in_portal := _is_in_portal_hole(global_position, current_room)
+		if in_portal:
+			is_grounded = dist_to_wall < 3.0 * size_multiplier
 		
 		# Apply gravity toward the wall (with multiplier for snappy feel)
 		if not is_grounded:
@@ -290,7 +318,11 @@ func _physics_process_3d(delta: float, direction: Vector3, speed: float, raw_inp
 		if current_dist > max_dist:
 			# Only clamp if NOT in a portal hole
 			if not in_portal:
-				global_position = room_center + dir_from_center * max_dist
+				# Ease the capsule up the receiving lip without a one-frame snap.
+				var correction := current_dist - max_dist
+				if correction < GROUND_CLEARANCE * size_multiplier and _is_near_portal(current_room):
+					correction = minf(correction, speed * delta * 0.28)
+				global_position -= dir_from_center * correction
 		
 		# CONSTRUCT PLAYER ORIENTATION from facing vector + gravity up
 		
@@ -307,81 +339,7 @@ func _physics_process_3d(delta: float, direction: Vector3, speed: float, raw_inp
 		
 		global_transform.basis = Basis(right, up, -forward)
 		
-		# Separate velocity into surface-tangent (horizontal) and surface-normal (vertical)
-		var vertical_vel := current_gravity_up * velocity.dot(current_gravity_up)
-		var horizontal_vel := velocity - vertical_vel
-		
-		# Detect landing for bhop
-		if is_grounded and not was_grounded_last_frame:
-			# Just landed! Check for bhop timing
-			bhop_window_timer = BHOP_WINDOW
-		was_grounded_last_frame = is_grounded
-		
-		# Update bhop window timer
-		if bhop_window_timer > 0:
-			bhop_window_timer -= delta
-		
-		# Check for slide input (crouch while moving)
-		var crouch_pressed := controls_enabled and ((InputMap.has_action("crouch") and Input.is_action_pressed("crouch")) or Input.is_key_pressed(KEY_CTRL))
-		var has_movement := raw_input.length_squared() > 0.01
-		var horizontal_speed := horizontal_vel.length()
-		
-		# Start sliding
-		if crouch_pressed and has_movement and is_grounded and horizontal_speed > 2.0 and not is_sliding:
-			is_sliding = true
-			slide_direction = horizontal_vel.normalized()
-			# Boost speed when entering slide
-			current_momentum = maxf(horizontal_speed, slide_speed)
-		
-		# Stop sliding
-		if is_sliding and (not crouch_pressed or horizontal_speed < 1.0):
-			is_sliding = false
-		
-		# Movement logic
-		if is_sliding:
-			# Sliding: maintain direction with friction
-			current_momentum *= pow(slide_friction, delta * 60.0)
-			horizontal_vel = slide_direction * current_momentum
-		elif raw_input.length_squared() > 0.01:
-			# Normal movement with acceleration (snappy feel)
-			var move_speed := speed + current_momentum * 0.5  # Momentum adds to speed
-			var local_move := Vector3(raw_input.x * move_speed, 0, raw_input.z * move_speed)
-			var target_vel := global_transform.basis * local_move
-			
-			# Use acceleration rate (different for ground vs air)
-			var accel := acceleration if is_grounded else air_acceleration
-			horizontal_vel = horizontal_vel.move_toward(target_vel, accel * delta)
-			
-			# Slowly decay momentum when walking
-			current_momentum = lerpf(current_momentum, 0.0, 2.0 * delta)
-		else:
-			# Deceleration: 60 when standing, 0 when crouching (infinite bhop speed!)
-			# crouch_pressed already declared above in slide logic
-			if crouch_pressed:
-				# No deceleration while crouching - preserve all momentum for bhops
-				pass
-			else:
-				# Snappy deceleration when standing
-				var brake := deceleration if is_grounded else air_deceleration
-				horizontal_vel = horizontal_vel.move_toward(Vector3.ZERO, brake * delta)
-				
-				# Snap to zero below threshold for crisp stops
-				if horizontal_vel.length() < stop_threshold:
-					horizontal_vel = Vector3.ZERO
-			
-			current_momentum = lerpf(current_momentum, 0.0, 3.0 * delta)
-		
-		# Recombine: gravity/jump stays, movement is applied horizontally
-		velocity = horizontal_vel + vertical_vel
-		
-		# Jump toward center (away from wall) - only when grounded
-		if controls_enabled and Input.is_action_just_pressed("jump") and is_grounded:
-			velocity += surface_up * jump_velocity
-			
-			# Bunny hop bonus: if jumping within bhop window, boost momentum (UNCAPPED!)
-			if bhop_window_timer > 0:
-				current_momentum = current_momentum * bhop_speed_bonus + 1.0
-				bhop_window_timer = 0.0
+		_drive(delta, raw_input, speed, is_grounded, surface_up)
 	else:
 		# NOT IN ANY ROOM - find nearest room and clamp to it (recovery mode)
 		var nearest_room: Node = null
@@ -423,22 +381,119 @@ func _physics_process_3d(delta: float, direction: Vector3, speed: float, raw_inp
 			
 			# Update orientation
 			_align_to_gravity(-dir_from_center, delta)
+
+	_finish_move(delta, speed, raw_input)
+
+func _move_open_surface(delta: float, raw_input: Vector3, speed: float) -> void:
+	var up := Vector3.UP
+	var grounded := is_on_floor()
+	if is_instance_valid(planet):
+		up = planet.global_position.direction_to(global_position)
+		var distance := global_position.distance_to(planet.global_position)
+		var radius: float = planet.radius + 0.93
+		grounded = distance < radius + 0.075 and velocity.dot(up) < 0.5
+		if grounded:
+			global_position = planet.global_position + up * radius
+			velocity = velocity.slide(up)
+	up_direction = up
+	# Parallel transport the heading on convex worlds. Smoothing this normal
+	# tilts the requested velocity into the air when sprinting downhill.
+	if is_instance_valid(planet):
+		var turn := Quaternion(current_gravity_up, up)
+		sphere_facing = (turn * sphere_facing).slide(up).normalized()
+		slide_direction = turn * slide_direction
+		current_gravity_up = up
+	else:
+		_align_to_gravity(up, delta)
+	global_basis = Basis.looking_at(sphere_facing, current_gravity_up)
+	if not grounded:
+		velocity -= up * gravity * gravity_multiplier * (fall_gravity_multiplier if velocity.dot(up) <= 0 else 1.0) * delta
+	_drive(delta, raw_input, speed, grounded, up)
+	_finish_move(delta, speed, raw_input)
+
+func _drive(delta: float, raw_input: Vector3, speed: float, is_grounded: bool, surface_up: Vector3) -> void:
+	var controls_enabled := frozen_timer <= 0.0
+	# Separate velocity into surface-tangent (horizontal) and surface-normal (vertical)
+	var vertical_vel := current_gravity_up * velocity.dot(current_gravity_up)
+	var horizontal_vel := velocity - vertical_vel
+
+	# Detect landing for bhop
+	if is_grounded and not was_grounded_last_frame:
+		# Just landed! Check for bhop timing
+		bhop_window_timer = BHOP_WINDOW
+	was_grounded_last_frame = is_grounded
+
+	# Update bhop window timer
+	if bhop_window_timer > 0:
+		bhop_window_timer -= delta
+
+	# Check for slide input (crouch while moving)
+	var crouch_pressed := controls_enabled and ((InputMap.has_action("crouch") and Input.is_action_pressed("crouch")) or Input.is_key_pressed(KEY_CTRL))
+	var has_movement := raw_input.length_squared() > 0.01
+	var horizontal_speed := horizontal_vel.length()
+
+	# Start sliding
+	if crouch_pressed and has_movement and is_grounded and horizontal_speed > 2.0 and not is_sliding:
+		is_sliding = true
+		slide_direction = horizontal_vel.normalized()
+		# Boost speed when entering slide
+		current_momentum = maxf(horizontal_speed, slide_speed)
+
+	# Stop sliding
+	if is_sliding and (not crouch_pressed or horizontal_speed < 1.0):
+		is_sliding = false
+
+	# Movement logic
+	if is_sliding:
+		# Sliding: maintain direction with friction
+		current_momentum *= pow(slide_friction, delta * 60.0)
+		horizontal_vel = slide_direction.slide(surface_up).normalized() * current_momentum
+	elif raw_input.length_squared() > 0.01:
+		# Normal movement with acceleration (snappy feel)
+		var move_speed := speed + current_momentum * 0.5  # Momentum adds to speed
+		var local_move := Vector3(raw_input.x * move_speed, 0, raw_input.z * move_speed)
+		var target_vel := global_transform.basis * local_move
+
+		# Use acceleration rate (different for ground vs air)
+		var accel := acceleration if is_grounded else air_acceleration
+		horizontal_vel = horizontal_vel.move_toward(target_vel, accel * delta)
+
+		# Slowly decay momentum when walking
+		current_momentum = lerpf(current_momentum, 0.0, 2.0 * delta)
+	else:
+		# Deceleration when standing, 0 when crouching (infinite bhop speed!)
+		# crouch_pressed already declared above in slide logic
+		if crouch_pressed:
+			# No deceleration while crouching - preserve all momentum for bhops
+			pass
 		else:
-			# No rooms at all - standard Y-down gravity
-			if not is_on_floor():
-				velocity.y -= gravity * delta
-			
-			if controls_enabled and Input.is_action_just_pressed("jump") and is_on_floor():
-				velocity.y = jump_velocity
-			
-			if direction.length_squared() > 0.01:
-				velocity.x = direction.x * speed
-				velocity.z = direction.z * speed
-			else:
-				var brake := deceleration if is_on_floor() else air_deceleration
-				velocity.x = move_toward(velocity.x, 0, brake * delta)
-				velocity.z = move_toward(velocity.z, 0, brake * delta)
-	
+			# Snappy deceleration when standing
+			var brake := deceleration if is_grounded else air_deceleration
+			horizontal_vel = horizontal_vel.move_toward(Vector3.ZERO, brake * delta)
+
+			# Snap to zero below threshold for crisp stops
+			if horizontal_vel.length() < stop_threshold:
+				horizontal_vel = Vector3.ZERO
+
+		current_momentum = lerpf(current_momentum, 0.0, 3.0 * delta)
+
+	# Recombine: gravity/jump stays, movement is applied horizontally
+	velocity = horizontal_vel + vertical_vel
+
+	# Accept early presses and last-moment jumps off a ledge.
+	edge_grace = 0.075 if is_grounded else maxf(edge_grace - delta, 0.0)
+	if jump_buffer > 0.0 and edge_grace > 0.0:
+		jump_buffer = 0.0
+		edge_grace = 0.0
+		velocity = velocity.slide(surface_up)
+		velocity += surface_up * jump_velocity
+
+		# Bunny hop bonus: if jumping within bhop window, boost momentum (UNCAPPED!)
+		if bhop_window_timer > 0:
+			current_momentum = current_momentum * bhop_speed_bonus + 1.0
+			bhop_window_timer = 0.0
+
+func _finish_move(delta: float, speed: float, raw_input: Vector3) -> void:
 	_consume_external_impulse()
 	# Portals contribute a velocity change, never an additional move_and_slide.
 	var requested_movement := global_transform.basis * raw_input

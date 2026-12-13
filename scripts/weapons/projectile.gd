@@ -222,6 +222,10 @@ func notify_portal_crossing(portal: Node3D) -> void:
 	var destination := receiver.get("source_room") as Node3D if is_instance_valid(receiver) else null
 	if not is_instance_valid(destination):
 		return
+	if portal.has_method("passage"):
+		var transfer: Transform3D = portal.passage()
+		global_position = transfer * global_position
+		direction = transfer.basis * direction
 	_source_room = destination
 	_source_room_id = int(destination.get("room_id")) if destination.get("room_id") != null else -1
 	var point = destination.get("position_4d")

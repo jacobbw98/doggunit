@@ -1,0 +1,10 @@
+# Enamel stamp on the doors and Mappo's collar
+units("m")
+def gem(r,depth,y,id,c) = sphere(r,segs=10,rings=6) | scale(1,depth,1) | move(0,y,0) | flat() | mat(id,color=c,roughness=0.64)
+border = gem(1,0.2,0,"Gilt",(1,0.72,0.18))
+field = gem(0.87,0.2,0.075,"Lagoon",(0.07,0.25,0.39))
+def pad(x,z,r) = sphere(r,segs=10,rings=6) | scale(1,0.6,1.14) | move(x,0.25,z) | flat() | mat("Cream",color=(1,0.94,0.73),roughness=0.86)
+left = pad(-0.42,0.16,0.16)
+middle = pad(0,0.38,0.18)
+right = pad(0.42,0.16,0.16)
+palm = pad(0,-0.24,0.31) | scale(1.26,1,0.88)

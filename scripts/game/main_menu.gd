@@ -30,7 +30,7 @@ func _ready() -> void:
 	left.add_child(KennelUI.label("DOGGUN'IT", 104))
 	left.add_child(KennelUI.label("FETCH. FIGHT. FOLD SPACE.", 30, KennelUI.GOLD))
 	left.add_child(KennelUI.label("Walk around tiny worlds. Step through impossible doors.\nBuild a wildly irresponsible pack of superpowered pups.", 24))
-	left.add_child(KennelUI.label("3 floors  /  3 alpha encounters  /  1 very strange walk", 18, Color("9bb2bd")))
+	left.add_child(KennelUI.label("5 floors  /  beetles, crabs and dolphins  /  1 strange walk", 18, Color("9bb2bd")))
 	seed_input = LineEdit.new()
 	seed_input.placeholder_text = "Run seed (optional)"
 	seed_input.custom_minimum_size = Vector2(480, 52)
@@ -70,4 +70,4 @@ func _start_run() -> void:
 		return
 	launch_button.disabled = true
 	GameManager.run_seed = int(value) if not value.is_empty() else 0
-	get_tree().change_scene_to_file("res://scenes/levels/procedural_level.tscn")
+	get_tree().change_scene_to_file("res://scenes/levels/campaign.tscn")
