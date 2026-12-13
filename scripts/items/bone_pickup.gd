@@ -3,6 +3,14 @@ extends Node3D
 
 const BURST_DELAY: float = 1.15
 const COLLECTION_DISTANCE: float = 0.65
+# Four attachment points along each 0.8 m bone's shaft, in centred model space.
+# The rib curves away from the centre, and the vertebra sits below it.
+const SPIKE_ROOTS := [
+	[Vector3(-0.22, 0, 0), Vector3(-0.075, 0, 0), Vector3(0.075, 0, 0), Vector3(0.22, 0, 0)],
+	[Vector3(-0.22, 0, 0), Vector3(-0.075, 0.02, 0.04), Vector3(0.075, 0.02, 0.04), Vector3(0.22, 0, 0)],
+	[Vector3(-0.22, 0.01, 0.09), Vector3(-0.075, 0.025, 0.17), Vector3(0.075, 0.015, 0.16), Vector3(0.22, 0, 0.11)],
+	[Vector3(-0.22, -0.10, -0.03), Vector3(-0.075, -0.075, -0.02), Vector3(0.075, -0.075, -0.02), Vector3(0.22, -0.10, -0.03)],
+]
 var run: Node
 var room: Node3D
 var room_id: int = -1
@@ -27,11 +35,15 @@ func configure(run_owner: Node, owning_room: Node3D, bone_amount: int, model_var
 
 func _ready() -> void:
 	add_to_group("bone_pickups")
-	_visual = RoomEconomy.make_model("bone_%d" % variant, 0.80)
+	if swarm_spine:
+		_make_swarm_spine()
+		return
+	# Rotate the centred model and spikes together, outside the GLB's scale.
+	_visual = Node3D.new()
 	add_child(_visual)
-	# Currency spins around its centre, keeping every tip inside the wall inset.
-	var visual_bounds := RoomEconomy.model_bounds(_visual, _visual.transform)
-	_visual.position.y -= visual_bounds.get_center().y
+	var model := RoomEconomy.make_model("bone_%d" % variant, 0.80)
+	model.position -= RoomEconomy.model_bounds(model, model.transform).get_center()
+	_visual.add_child(model)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = denomination_color(amount)
 	material.metallic = 0.0 if amount == 1 else 0.65
@@ -41,8 +53,6 @@ func _ready() -> void:
 	material.emission_energy_multiplier = 0.12
 	for mesh in _visual.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = material
-	if swarm_spine:
-		_make_swarm_spine()
 
 static func denomination_color(value: int) -> Color:
 	if value == 10:
@@ -95,7 +105,7 @@ func _physics_process(delta: float) -> void:
 		_visual.rotation += Vector3(0.6, 1.5, 0.9) * delta
 
 func constrain_to_room() -> void:
-	var maximum := maxf(0.1, float(room.get("radius")) - 0.43)
+	var maximum := maxf(0.1, float(room.get("radius")) - 0.44)
 	if position.length() > maximum:
 		var outward := position.normalized()
 		position = outward * maximum
@@ -122,6 +132,8 @@ func bank_after_room_clear() -> void:
 	queue_free()
 
 func _tick_swarm(delta: float) -> void:
+	if not swarm_spine and not is_instance_valid(_spikes) and run.get_bone_damage() > 0.0:
+		_make_spikes()
 	for id in _swarm_hit_cooldowns.keys():
 		_swarm_hit_cooldowns[id] -= delta
 		if _swarm_hit_cooldowns[id] <= 0.0:
@@ -154,7 +166,9 @@ func _tick_swarm(delta: float) -> void:
 		_visual.rotation += Vector3(0.6, 1.5, 0.9) * delta
 
 func _make_swarm_spine() -> void:
-	_visual.queue_free()
+	if is_instance_valid(_visual):
+		_visual.queue_free()
+		_spikes = null
 	_visual = MeshInstance3D.new()
 	var shape := CylinderMesh.new()
 	shape.top_radius = 0.0
@@ -180,6 +194,29 @@ func _split_swarm_spines() -> void:
 		spine.velocity = Vector3(cos(i * TAU / 7.0), 0.5, sin(i * TAU / 7.0)) * 8.0
 		room.add_child(spine)
 
+func _make_spikes() -> void:
+	_spikes = Node3D.new()
+	_spikes.name = "CactusSpikes"
+	_visual.add_child(_spikes)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("f8e0aa")
+	var shape := CylinderMesh.new()
+	shape.top_radius = 0.0
+	shape.bottom_radius = 0.045
+	shape.height = 0.22
+	shape.radial_segments = 5
+	shape.material = mat
+	for i in range(4):
+		var anchor: Vector3 = SPIKE_ROOTS[variant][i]
+		var direction := Vector3(0, 1, 0.8 if i % 2 else -0.8).normalized()
+		for side in [-1, 1]:
+			var spike := MeshInstance3D.new()
+			spike.mesh = shape
+			var axis: Vector3 = side * direction
+			spike.position = anchor + axis * shape.height * 0.5
+			spike.basis = Basis.looking_at(Vector3.RIGHT, axis)
+			_spikes.add_child(spike)
+
 func _tick_spikes() -> void:
 	if not run.has_method("get_bone_damage"):
 		return
@@ -187,24 +224,7 @@ func _tick_spikes() -> void:
 	if damage <= 0.0:
 		return
 	if not is_instance_valid(_spikes):
-		_spikes = Node3D.new()
-		_spikes.name = "CactusSpikes"
-		_visual.add_child(_spikes)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color("f8e0aa")
-		for i in range(8):
-			var spike := MeshInstance3D.new()
-			var shape := CylinderMesh.new()
-			shape.top_radius = 0.0
-			shape.bottom_radius = 0.045
-			shape.height = 0.22
-			shape.radial_segments = 5
-			spike.mesh = shape
-			spike.material_override = mat
-			var direction := Vector3(cos(i * TAU / 8.0), 0.5 if i % 2 else -0.5, sin(i * TAU / 8.0)).normalized()
-			spike.position = direction * 0.25
-			spike.basis = Basis.looking_at(direction.cross(Vector3.UP), direction)
-			_spikes.add_child(spike)
+		_make_spikes()
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not enemy is Enemy4D or enemy._dead or run._get_enemy_room_id(enemy) != room_id or absf(enemy.position_4d.w - room.position_4d.w) > 0.5:
 			continue

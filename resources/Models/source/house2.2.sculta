@@ -1,0 +1,6 @@
+# Use the original house2.2.glb as input (commit 445c48a).
+# Two of the three panes occupy the exact same faces as Cylinder.006.
+load_scene("house2.2.glb")
+del("Cylinder.007")
+del("Cylinder.008")
+flat()

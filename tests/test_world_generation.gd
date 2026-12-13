@@ -115,6 +115,15 @@ func _run() -> void:
 	generator.rooms[0].set_ghost_mode(true)
 	generator.rooms[0].update_slice(1000.0)
 	var previous_ghost: WeakRef = weakref(generator.rooms[0].ghost_mesh)
+	# Rooms detach before the end-of-frame deletion of their portals.
+	var shot := Projectile.new()
+	shot._source_room = generator.rooms[0]
+	var door: Node3D = generator.rooms[0].portals[0]
+	var entry := door.to_global(Vector3.BACK)
+	var exit := door.to_global(Vector3.FORWARD)
+	generator._clear_level()
+	_check(shot._trace_portal_plane(entry, exit).is_empty(), "A retired floor cannot accept a crossing")
+	shot.free()
 	await generator.generate_level(712)
 	generator.spawn_player_in_start_room()
 	_check(previous_room.get_ref() == null and previous_ghost.get_ref() == null, "Old floor room or debug ghost leaked into next floor")
@@ -131,13 +140,30 @@ func _test_models() -> void:
 	var room := RoomSphere4D.new()
 	root.add_child(room)
 	room.radius = 20.0
+	var material := room.mesh_instance.material_override as ShaderMaterial
+	var texture := material.get_shader_parameter("albedo_texture") as Texture2D
+	_check(texture != null and texture.get_image().has_mipmaps(), "Ground detail needs a mipmapped texture")
+	# Test the generated point as well as the model pivot. A perfectly
+	# normalized GLB still floats if the pivot is above the curved floor.
+	decorator.decorate_room(room, RoomTypes.Type.NORMAL, [])
+	var models := 0
+	for child in room.get_children():
+		if child.has_meta("model_path"):
+			models += 1
+			_check(is_equal_approx(child.position.length(), room.radius), "Floating decoration")
+	_check(models > 0 and room.get_node("ForestGrass").tuft_count > 0, "Seeded room includes scenery and grass")
 	for entry in decorator.model_catalog:
 		for radial in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
-			decorator._place_model(room, entry, radial * 19.85, Vector3.ZERO, 20.0)
+			decorator._place_model(room, entry, radial * room.radius, Vector3.ZERO, 20.0)
 			var wrapper: Node3D = room.get_child(room.get_child_count() - 1)
 			_check(wrapper.basis.y.normalized().dot(-radial) > 0.9999, "Model up points away from room center")
 			var bounds := decorator._calculate_local_aabb(wrapper)
 			_check(absf(bounds.position.y) < 0.0001, "Imported model not grounded: %s" % entry.path)
 			_check(absf(bounds.get_center().x) < 0.0001 and absf(bounds.get_center().z) < 0.0001, "Imported root offsets not centered")
+			var lowest := INF
+			for mesh in wrapper.find_children("*", "MeshInstance3D", true, false):
+				for vertex in mesh.mesh.get_faces():
+					lowest = minf(lowest, room.radius - radial.dot(mesh.to_global(vertex)))
+			_check(absf(lowest) < 0.001, "Mesh misses the floor tangent: " + entry.path)
 			wrapper.free()
 	room.free()

@@ -109,6 +109,12 @@ func _run() -> void:
 	check(gun.current_ammo == 9, "Walking dog independently fires at a same-room enemy")
 	companion._process(12.1)
 	check(gun.get_parent() == run.player.weapon_manager.gun_holder and not gun.get_meta("on_walkies", false) and run.active_cooldown_rooms == 4, "Walkies returns the same dog without clearing recharge")
+	# Let the audio mixer release the one-shot playback before engine shutdown.
+	var horn := run.get_node_or_null("AirHornSound")
+	if is_instance_valid(horn):
+		horn.stop()
+		horn.queue_free()
+		await create_timer(0.10).timeout
 	bone.free()
 	enemy.queue_free()
 	await process_frame

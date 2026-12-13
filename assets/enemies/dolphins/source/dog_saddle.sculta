@@ -1,0 +1,5 @@
+# Centred at the mount. The cushion top is 0.09 m above the origin.
+units("m")
+base = box(1.85,1.25,0.10,z0=-0.09) | bevel(vertical,0.15) | flat() | mat("Leather",color=(0.40,0.22,0.14),roughness=0.84)
+edge = box(1.84,1.24,0.03,z0=0.01) | bevel(vertical,0.15) | flat() | mat("Piping",color=(0.97,0.71,0.32),roughness=0.72)
+seat = box(1.80,1.20,0.05,z0=0.04) | bevel(vertical,0.16) | bevel(top_rim,0.024) | flat() | mat("Seat",color=(0.67,0.36,0.22),roughness=0.86)

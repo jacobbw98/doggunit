@@ -1,6 +1,9 @@
 class_name DogGunPickup
 extends Node3D
 
+const DISPLAY_SCALE := 3.0
+const STAND_HEIGHT := 0.9
+
 var run: Node
 var room: Node3D
 var room_id: int = -1
@@ -12,6 +15,7 @@ var _stand: Node3D
 var _age := 0.0
 var _gun_base_y := 1.05
 var _visual_center := Vector3.ZERO
+var _was_reloading := false
 
 func configure(owner_run: Node, owning_room: Node3D, dropped_gun: Gun) -> void:
 	run = owner_run
@@ -21,10 +25,12 @@ func configure(owner_run: Node, owning_room: Node3D, dropped_gun: Gun) -> void:
 	set_meta("room_id", room_id)
 
 func _ready() -> void:
+	# Fit the stand after the dog's animation has sampled this frame.
+	process_priority = 1
 	name = "DroppedDogGun"
 	add_to_group("dog_gun_pickups")
 	add_to_group("item_interactables")
-	_stand = RoomEconomy.make_model("pedestal", 0.9, true)
+	_stand = RoomEconomy.make_model("pedestal", STAND_HEIGHT, true)
 	add_child(_stand)
 	_label = RoomEconomy.make_label("", Color.WHITE)
 	_label.position.y = 2.0
@@ -34,8 +40,16 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	visible = available and RoomEconomy.room_visible(run, room)
 	_age += delta
-	if is_instance_valid(gun) and not gun.is_reloading:
-		gun.position.y = _gun_base_y + sin(_age * 2.0) * 0.06
+	if not is_instance_valid(gun):
+		return
+	if gun.is_reloading or _was_reloading:
+		# The temporary treat is queued for deletion on the final frame.
+		_fit_display()
+		_was_reloading = gun.is_reloading or gun.has_node("ReloadTreat")
+		if gun.is_reloading:
+			return
+		_refresh_label()
+	gun.position.y = _gun_base_y + sin(_age * 2.0) * 0.04
 
 func requires_interaction() -> bool:
 	return true
@@ -84,16 +98,27 @@ func _show_gun() -> void:
 	if gun.get_parent() != self:
 		add_child(gun)
 	gun.transform = Transform3D.IDENTITY
-	gun.scale = Vector3.ONE * 3.0
 	gun.visible = true
 	gun.refresh_item_visuals()
-	# Held offsets vary by model. Center the actual visual on its stand rather
-	# than burying a whole breed's legs inside the pedestal when scaled up.
-	var bounds := RoomEconomy.model_bounds(gun)
-	_visual_center = bounds.get_center()
-	_gun_base_y = 0.95 - bounds.position.y * 3.0
-	gun.position = Vector3(-_visual_center.x * 3.0, _gun_base_y, -_visual_center.z * 3.0)
+	# Refreshing cosmetics reapplies any active reload pose. Rebase from an
+	# upright display transform so that the held scale and bow aren't baked in.
+	gun.transform = Transform3D(Basis.from_scale(Vector3.ONE * DISPLAY_SCALE), Vector3.ZERO)
 	gun.rebase_reload_animation(gun.transform)
-	_label.position.y = maxf(2.0, 0.95 + bounds.size.y * 3.0 + 0.2)
+	_was_reloading = gun.is_reloading
+	_fit_display()
+	_refresh_label()
+
+func _fit_display() -> void:
+	# Use the actual pose, including the moving head, so a bow can't push
+	# the muzzle through the pedestal. Static displays only need one fit.
+	var bounds := RoomEconomy.model_bounds(gun, Transform3D(gun.basis, Vector3.ZERO))
+	var center := bounds.get_center()
+	_visual_center = gun.basis.inverse() * center
+	var bottom := STAND_HEIGHT + 0.05
+	_gun_base_y = bottom - bounds.position.y
+	gun.position = Vector3(-center.x, _gun_base_y, -center.z)
+	_label.position.y = maxf(2.0, bottom + bounds.size.y + 0.2)
+
+func _refresh_label() -> void:
 	_label.text = "%s\n%s · %s\n%.0f damage · %.2fs · %d/%d ammo" % [gun.stats.gun_name, GunTypes.get_rarity_name(gun.stats.rarity), GunTypes.get_type_name(gun.stats.gun_type), gun.stats.get_scaled_damage(), gun.stats.fire_rate, gun.current_ammo, gun.get_magazine_size()]
 	_label.modulate = GunTypes.RARITY_COLORS[gun.stats.rarity]

@@ -1,0 +1,18 @@
+# Sculta 0.4.6. The original well used six courses of twelve bricks.
+# Keep its footprint, height and water level without overlapping copies.
+units("m")
+pitch = 0.544 / 6
+step = 360 / 12
+def stone(outer, inner, z) = extrude2d([(inner,-inner*0.26),(outer,-outer*0.26),(outer,outer*0.26),(inner,inner*0.26)], z, z+pitch-0.003) | bevel(vertical, 0.008)
+def course(z, a) = [stone(0.445, 0.369, z) | rot(0,0,i*step+a) for i in range(12)]
+def slate(blocks, c, id) = union(blocks) | flat() | mat(id,color=c,roughness=0.93)
+foundation = slate(course(0,0), (0.34,0.37,0.40), "Basalt")
+lower = slate(course(pitch,15), (0.44,0.48,0.51), "Slate")
+middle = slate(course(pitch*2,0), (0.50,0.53,0.56), "Granite")
+upper = slate(course(pitch*3,15), (0.44,0.48,0.51), "Slate")
+rim = slate(course(pitch*4,0), (0.50,0.53,0.56), "Granite")
+_caps = [stone(0.468,0.352,pitch*5+0.003) | rot(0,0,i*step+15) for i in range(12)]
+cap = slate(_caps, (0.64,0.66,0.65), "Limestone")
+# Lining fills the mortar joints so green terrain never shows through.
+lining = pipe(0.431,0.373,0.48,segs=24,z0=0.004) | flat() | mat("Mortar",color=(0.24,0.27,0.31),roughness=1)
+water = cyl(0.382,0.03,segs=24,z0=0.377) | mat("Water", color=(0.15,0.60,0.84),roughness=0.35)

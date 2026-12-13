@@ -22,16 +22,19 @@ static func refresh_gun(gun: Gun) -> void:
 	root.name = "ItemAttachments"
 	gun.add_child(root)
 	var spring_count := gun._bonus_count("spring")
-	var head_offset := float(spring_count) * 0.06
+	var spring_spacing := 0.06
+	var head_offset := float(spring_count) * spring_spacing
 	# Move the regular pup's separate head parts above a visible spring neck.
 	for part in gun.get_children():
-		if part is MeshInstance3D and part.name != "Collar":
+		if part is MeshInstance3D and part.name != "Collar" and part != gun._reload_treat:
 			if not part.has_meta("base_position"):
 				part.set_meta("base_position", part.position)
 			part.position = part.get_meta("base_position") + Vector3.UP * head_offset
-	if is_instance_valid(gun.mascot_model):
-		gun.mascot_model.set_neck_extension(float(spring_count) * 0.18)
 	var mappo := is_instance_valid(gun.mascot_model)
+	if mappo:
+		var mascot_step := 0.18
+		gun.mascot_model.set_neck_extension(float(spring_count) * mascot_step)
+		spring_spacing = mascot_step * Gun.MAPPO_HELD_SCALE
 	var breed := is_instance_valid(gun.breed_model)
 	if breed:
 		var head := gun.breed_model.find_child("HeadRoot", true, false) as Node3D
@@ -42,28 +45,31 @@ static func refresh_gun(gun: Gun) -> void:
 			# Imported breeds have different dimensions. Convert the same held
 			# neck extension into their local head space, leaving their feet still.
 			head.position = head.get_meta("base_position") + parent.global_basis.inverse() * gun.global_basis.y * head_offset
-	var mouth := Vector3(-0.02, -0.08 + head_offset, -0.57) if mappo else Vector3(0, -0.06 + head_offset, -0.19)
-	if breed:
-		mouth = gun.get_breed_anchor("MouthAnchor")
+	# Pickup models are grounded at Y=0. Align the ball center and the front
+	# of the frames to the face instead of putting their bases at the anchors.
+	var mouth := gun.get_breed_anchor("MouthAnchor")
+	var eyes := gun.get_breed_anchor("GlassesAnchor")
+	var mount := gun.get_breed_anchor("CollarAnchor")
 	for i in range(gun._bonus_count("tennis")):
 		var ball := RoomEconomy.make_model("tennis", 0.09)
 		ball.name = "MouthBall_%d" % i
-		ball.position = mouth + Vector3(float(i % 3 - 1) * 0.055, float(i / 3) * 0.055, -0.025 * float(i % 2))
+		var lane := float([0, -1, 1][i % 3])
+		var center := RoomEconomy.model_bounds(ball, ball.transform).get_center()
+		ball.position = mouth - center + Vector3(lane * 0.055, float(i / 3) * 0.055, -0.022)
 		root.add_child(ball)
 	for i in range(gun._bonus_count("tag")):
-		var glasses := RoomEconomy.make_model("tag", 0.055)
+		var glasses := RoomEconomy.make_model("tag", 0.20 if mappo else 0.14)
 		glasses.name = "Glasses_%d" % i
-		glasses.scale *= Vector3(2.5, 1, 1)
-		glasses.position = gun.get_breed_anchor("GlassesAnchor") + Vector3.UP * (i * 0.018) if breed else mouth + Vector3(0, 0.09 + i * 0.018, 0.07)
+		var bounds := RoomEconomy.model_bounds(glasses, glasses.transform)
+		glasses.position = eyes + Vector3(0, i * 0.018 - bounds.get_center().y, -bounds.position.z - 0.01)
 		root.add_child(glasses)
 	for i in range(spring_count):
 		var spring := RoomEconomy.make_model("spring", 0.08)
 		spring.name = "SpringNeck_%d" % i
-		spring.position = gun.get_breed_anchor("CollarAnchor") + Vector3.UP * (i * 0.06) if breed else (Vector3(-0.02, -0.16 + i * 0.06, -0.37) if mappo else Vector3(0, -0.09 + i * 0.06, 0.0))
+		spring.position = mount + Vector3.UP * (i * spring_spacing)
 		root.add_child(spring)
 	# Each copy stays visible on the actual dog receiving the upgrade. Imported
 	# breed anchors let cosmetics survive slot swaps, Walkies and dropped guns.
-	var mount := gun.get_breed_anchor("CollarAnchor") if breed else (Vector3(-0.02, -0.14, -0.37) if mappo else Vector3(0, -0.09, 0.0))
 	for i in range(gun._bonus_count("bounce")):
 		var chicken := RoomEconomy.make_model("bounce", 0.14)
 		chicken.name = "BouncyChicken_%d" % i

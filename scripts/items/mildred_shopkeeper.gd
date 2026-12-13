@@ -37,7 +37,7 @@ func _ready() -> void:
 	fill.omni_attenuation = 1.5
 	fill.shadow_enabled = false
 	add_child(fill)
-	var label := RoomEconomy.make_label("MILDRED'S SHOP\nEverything 15 bones", Color(1.0, 0.87, 0.55))
+	var label := RoomEconomy.make_label("MILDRED'S SHOP", Color(1.0, 0.87, 0.55))
 	label.position.y = STACK_HEIGHT + CAT_HEIGHT + 0.50
 	add_child(label)
 

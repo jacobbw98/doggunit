@@ -136,12 +136,18 @@ static func room_active(run: Node, room: Node3D) -> bool:
 	var room_point = room.get("position_4d")
 	return point == null or room_point == null or absf(point.w - room_point.w) < 1.0
 
+static func _interaction_origin(player: Node3D, room: Node3D, from_eye: bool) -> Vector3:
+	if player.has_method("get_interaction_origin"):
+		return player.get_interaction_origin(room, from_eye)
+	if not from_eye:
+		return player.global_position
+	var camera = player.get("camera")
+	return camera.global_position if camera is Camera3D else player.global_position + player.global_basis.y * 1.6
+
 static func can_interact(run: Node, room: Node3D, actor: Node3D) -> bool:
 	if not room_active(run, room) or not is_instance_valid(actor) or actor.is_queued_for_deletion():
 		return false
-	var player: Node3D = run.get("player")
-	var camera = player.get("camera")
-	var eye: Vector3 = camera.global_position if camera is Camera3D else player.global_position + player.global_basis.y * 1.6
+	var eye := _interaction_origin(run.get("player"), room, true)
 	return eye.distance_to(interaction_position(actor)) <= INTERACTION_DISTANCE
 
 static func interaction_position(actor: Node3D) -> Vector3:
@@ -152,8 +158,7 @@ static func interaction_position(actor: Node3D) -> Vector3:
 static func in_pickup_range(run: Node, room: Node3D, actor: Node3D) -> bool:
 	if not room_active(run, room) or not is_instance_valid(actor) or actor.is_queued_for_deletion():
 		return false
-	var player: Node3D = run.get("player")
-	var offset := player.global_position - actor.global_position
+	var offset := _interaction_origin(run.get("player"), room, false) - actor.global_position
 	var up := actor.global_basis.y.normalized()
 	# The grounded CharacterBody centre is two metres above this surface.
 	# Floor distance works on walls and ceilings as well as the bottom of a room.

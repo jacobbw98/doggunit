@@ -150,6 +150,7 @@ for x in (-0.205,0.205):
     paw('Mappo_HindPaw', x, -0.635, 0.17)
 
 box('Mappo_Collar', (0,0.27,0.835), (0.67,0.54,0.135), mint, 0.042)
+head_start = len(parts)
 box('Mappo_Head', (0,0.335,1.12), (0.64,0.64,0.60), coat, 0.06)
 for side in (-1,1):
     ear = extrude_shape('Mappo_Ear', [(side*0.135,1.19),(side*0.23,1.36),(side*0.34,1.46),(side*0.403,1.335),(side*0.35,1.16)], 0.41, 0.15, coat)
@@ -222,7 +223,8 @@ for x,y,z in [(0.047,0.943,0.972),(-0.027,0.993,0.965)]:
 for x in (-0.065,0.065):
     box('Mappo_LowerTooth',(x,0.975,0.951),(0.023,0.027,0.035),ivory,0.004)
 jaw_parts = parts[jaw_start:]
-del parts[jaw_start:]
+head_parts = parts[head_start:jaw_start]
+del parts[head_start:]
 
 # A small, readable heart rather than texture fragments.
 box('Mappo_TagLoop',(0,0.555,0.815),(0.04,0.045,0.08),white,0.012)
@@ -253,17 +255,38 @@ for j in range(6):
 mesh=bpy.data.meshes.new('Mappo_Tail');mesh.from_pydata(vertices,[],faces);mesh.update()
 tail=bpy.data.objects.new('Mappo_Tail',mesh);scene.collection.objects.link(tail);finish(tail,'Mappo_Tail',coat)
 
-bpy.ops.object.select_all(action='DESELECT')
-for obj in parts:
-    obj.select_set(True)
-bpy.context.view_layer.objects.active=parts[0]
-bpy.ops.object.join()
-model=bpy.context.object;model.name='Mappo_Katamari'
-bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
-normalization = 1.46 / model.dimensions.z
-model.scale = Vector((1,1,1)) * normalization
-bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-model.data.calc_loop_triangles()
+# Keep the head and hinged jaw together when spring collars lift them.
+def combine(objects, name):
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    bpy.ops.object.join()
+    bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+    result = bpy.context.object
+    result.name = name
+    return result
+
+def marker(name, at=(0, 0, 0), parent=None):
+    node = bpy.data.objects.new(name, None)
+    scene.collection.objects.link(node)
+    node.parent = parent
+    node.location = at
+    return node
+
+model = combine(parts, 'Mappo_Katamari')
+head = combine(head_parts, 'Mappo_HeadMesh')
+height = max(v.co.z for v in head.data.vertices) - min(v.co.z for v in model.data.vertices)
+normalization = 1.46 / height
+for mesh in (model, head):
+    for vertex in mesh.data.vertices:
+        vertex.co *= normalization
+    mesh.data.calc_loop_triangles()
+head_root = marker('HeadRoot')
+head.parent = head_root
+marker('MouthAnchor', (0, .902, .795), head_root)
+marker('GlassesAnchor', (0, .575, 1.0), head_root)
+marker('CollarAnchor', (0, .230, .700))
 
 bpy.ops.object.select_all(action='DESELECT')
 for obj in jaw_parts:
@@ -281,6 +304,7 @@ for vertex in jaw.data.vertices:
     vertex.co -= hinge
 pivot = bpy.data.objects.new('Mappo_JawPivot', None)
 scene.collection.objects.link(pivot)
+pivot.parent = head_root
 pivot.location = hinge
 jaw.parent = pivot
 jaw.location = Vector((0,0,0))
@@ -306,4 +330,8 @@ scene.frame_set(4)
 scene.render.filepath=str(ROOT/'source/mappo-shoot-open-preview.png')
 bpy.ops.render.render(write_still=True)
 scene.frame_set(1)
-result={'model':model.name,'triangles':len(model.data.loop_triangles)+len(jaw.data.loop_triangles),'materials':len(model.data.materials),'dimensions':list(model.dimensions),'animation':pivot.animation_data.action.name,'jaw_mesh':jaw.name,'duration_seconds':(scene.frame_end-scene.frame_start)/scene.render.fps}
+meshes = (model, head, jaw)
+result={'model':model.name,'triangles':sum(len(obj.data.loop_triangles) for obj in meshes),
+        'materials':len({m for obj in meshes for m in obj.data.materials}),
+        'dimensions':[max(model.dimensions.x, head.dimensions.x), model.dimensions.y, 1.46],
+        'animation':pivot.animation_data.action.name,'jaw_mesh':jaw.name,'duration_seconds':(scene.frame_end-scene.frame_start)/scene.render.fps}

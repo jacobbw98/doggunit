@@ -122,9 +122,68 @@ func _run() -> void:
 		run.player.camera.look_at(death_position + up * 1.0, up)
 		await create_timer(0.3).timeout
 		await _capture("enemy-bone-burst-gameplay.png")
+	await _check_growth()
 	if failures.is_empty():
-		print("ITEM INTERACTION PASSED: live grounded walking, automatic linked choice, aimed descriptions below minimap, manual shop F and full-size slot F")
+		print("ITEM INTERACTION PASSED: walking, linked choice, item details, shops, slots and 2x/4x pickup and lock reach")
 	quit(0 if failures.is_empty() else 1)
+
+func _check_growth() -> void:
+	var room := await _enter_room(LevelGenerator.ROOM_ITEM)
+	run.run_modifiers.clear()
+	var direction := Vector3(0.4, 0.8, -0.35).normalized()
+	for multiplier in [2, 4]:
+		run.acquire_item(PetItems.find_item("aminita" if multiplier == 2 else "cubensis"))
+		check(run.player.size_multiplier == multiplier, "Actual fungus effects set player size")
+		var stock := ItemPedestal.new()
+		stock.configure(run, room, PetItems.find_item("biscuit"), 15)
+		room.add_child(stock)
+		RoomEconomy.place_on_surface(stock, room, direction, Vector3.RIGHT)
+		await _stand_in_front(stock, 7.0)
+		check(not RoomEconomy.can_interact(run, room, stock), "Growth cannot extend manual reach across the floor")
+		await _stand_in_front(stock, 2.0)
+		var clearance: float = room.radius - room.global_position.distance_to(run.player.global_position)
+		check(is_equal_approx(clearance, 2.0 * multiplier), "Physics clamps the enlarged player above the curved floor")
+		check(not RoomEconomy.in_pickup_range(run, room, stock), "Growth cannot widen automatic pickup radius")
+		check(ui._find_interactable(true) == stock, "The %dx player can target nearby stock" % multiplier)
+		await _stand_in_front(stock, 0.8)
+		run.current_room_id = -1
+		check(not RoomEconomy.can_interact(run, room, stock) and not RoomEconomy.in_pickup_range(run, room, stock), "Growth cannot reach into an inactive room")
+		run.current_room_id = room.room_id
+		run.player.position_4d.w += 2.0
+		check(not RoomEconomy.can_interact(run, room, stock) and not RoomEconomy.in_pickup_range(run, room, stock), "Growth cannot reach into another W layer")
+		run.player.position_4d.w -= 2.0
+		var grounded: Vector3 = run.player.global_position
+		run.player.global_position += run.player.current_gravity_up * 2.0
+		check(not RoomEconomy.in_pickup_range(run, room, stock), "Jump height still counts against pickup reach")
+		run.player.global_position = grounded
+		await _stand_in_front(stock, 2.0)
+		run.add_bones(stock.price)
+		var balance: int = run.bones
+		_key(KEY_F, true)
+		await process_frame
+		_key(KEY_F, false)
+		await process_frame
+		check(run.bones == balance - 15, "The %dx player can buy stock with F" % multiplier)
+		var reward := ItemPedestal.new()
+		reward.configure(run, room, PetItems.find_item("biscuit"))
+		room.add_child(reward)
+		RoomEconomy.place_on_surface(reward, room, direction, Vector3.RIGHT)
+		var before := acquired.size()
+		_move("move_forward", true)
+		for frame in range(30):
+			await physics_frame
+			if not is_instance_valid(reward) or reward.is_queued_for_deletion():
+				break
+		_move("move_forward", false)
+		await process_frame
+		check(acquired.size() == before + 1, "The %dx player collects nearby free rewards" % multiplier)
+		if is_instance_valid(reward):
+			reward.free()
+		if is_instance_valid(stock):
+			stock.free()
+		var lock: Node3D = room.portals[0].get_node("KeyRoomInteraction")
+		await _stand_in_front(lock, 2.0)
+		check(ui._find_interactable(true) == lock, "The %dx player can target the door lock" % multiplier)
 
 func _enter_room(kind: int) -> Node3D:
 	for room in run.generator.rooms:
@@ -147,9 +206,15 @@ func _stand_in_front(actor: Node3D, distance: float) -> void:
 	var room: Node3D = run.generator.get_room(actor.room_id)
 	var outward := (actor.global_position - room.global_position).normalized()
 	var front: Vector3 = (-actor.global_basis.z).slide(outward).normalized()
+	if actor.get_parent() is PortalDoor:
+		front = actor.global_basis.x
 	var direction: Vector3 = (outward + front * distance / room.radius).normalized()
 	var up: Vector3 = -direction
-	run.player.global_position = room.global_position + direction * (room.radius - 2.0)
+	# Start just inside the enlarged player's floor buffer to exercise the real clamp.
+	var height: float = 2.0 * run.player.size_multiplier
+	if height > 2.0:
+		height -= 0.1
+	run.player.global_position = room.global_position + direction * (room.radius - height)
 	var forward: Vector3 = (actor.global_position - run.player.global_position).slide(up).normalized()
 	run.player.global_basis = Basis.looking_at(forward, up)
 	run.player.sphere_facing = forward

@@ -230,7 +230,7 @@ func notify_portal_crossing(portal: Node3D) -> void:
 	position_4d = Vector4D.from_vector3(global_position, float(point.w) if point != null else position_4d.w)
 
 func _physics_process(delta: float) -> void:
-	if _impact_handled or get_tree().paused:
+	if is_queued_for_deletion() or _impact_handled or get_tree().paused:
 		return
 	if not _launched:
 		launch(direction)
@@ -336,12 +336,12 @@ func _trace_portal_plane(start: Vector3, finish: Vector3) -> Dictionary:
 	var portals: Array = _source_room.get_portals() if is_instance_valid(_source_room) and _source_room.has_method("get_portals") else get_tree().get_nodes_in_group("portal_doors")
 	for candidate in portals:
 		var portal := candidate as Node3D
-		if not is_instance_valid(portal) or not portal.has_method("contains_aperture"):
+		if not is_instance_valid(portal) or not portal.is_inside_tree() or not portal.has_method("contains_aperture"):
 			continue
 		if is_instance_valid(_source_room) and portal.get("source_room") != _source_room:
 			continue
 		var receiver := portal.get("target_portal") as Node3D
-		if not is_instance_valid(receiver) or not is_instance_valid(receiver.get("source_room")):
+		if not is_instance_valid(receiver) or not receiver.is_inside_tree() or not is_instance_valid(receiver.get("source_room")):
 			continue
 		var entry := portal.to_local(start)
 		var exit := portal.to_local(finish)

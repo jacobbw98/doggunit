@@ -30,8 +30,17 @@ const RELOAD_MOTION := preload("res://scripts/weapons/dog_reload_motion.gd")
 var mesh_instance: MeshInstance3D
 var mascot_model: Node3D
 var breed_model: Node3D
-var _mascot_recoil: Tween
-var _breed_recoil: Tween
+var _recoil: Tween
+var _recoil_offset := Vector3.ZERO:
+	set(offset):
+		_recoil_offset = offset
+		if is_instance_valid(breed_model):
+			breed_model.position = BREED_HELD_POSITION + offset
+		if is_instance_valid(mascot_model):
+			mascot_model.position = MAPPO_HELD_POSITION + offset
+		var attachments := get_node_or_null("ItemAttachments") as Node3D
+		if attachments:
+			attachments.position = offset
 const BREED_HELD_POSITION := Vector3(-0.02, -0.29, -0.24)
 const BREED_HELD_SCALE := 0.30
 const MAPPO_SCENE := "res://scenes/mascot/mascot_dog.tscn"
@@ -90,20 +99,10 @@ func _create_breed_visual() -> bool:
 	breed_model.position = BREED_HELD_POSITION
 	breed_model.scale = Vector3.ONE * BREED_HELD_SCALE
 	add_child(breed_model)
-	var type_color := Color("ff8a57")
-	match stats.gun_type:
-		GunTypes.Type.IMPLOSIVE: type_color = Color("ad83d4")
-		GunTypes.Type.FREEZING: type_color = Color("74d8ed")
-		GunTypes.Type.ACCELERATING: type_color = Color("9be472")
+	DogBreeds.apply_type_color(breed_model, stats.gun_type)
 	for part in breed_model.find_children("*", "MeshInstance3D", true, false):
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.layers = MAPPO_RENDER_LAYER
-		for surface in range(part.mesh.get_surface_count()):
-			var material: Material = part.get_active_material(surface)
-			if material is StandardMaterial3D and material.resource_name == "TypeCollar":
-				var collar := material.duplicate() as StandardMaterial3D
-				collar.albedo_color = type_color
-				part.set_surface_override_material(surface, collar)
 	var fill := OmniLight3D.new()
 	fill.name = "BreedFill"
 	fill.position = Vector3(0.0, 0.3, 0.1)
@@ -117,28 +116,26 @@ func _create_breed_visual() -> bool:
 	add_child(fill)
 	return true
 
+# All imported dogs expose the same anchors, including the mascot. The
+# block pups have individual parts that already track their spring offset.
 func get_breed_anchor(anchor_name: String) -> Vector3:
-	if not is_instance_valid(breed_model):
-		return Vector3.ZERO
-	var anchor := breed_model.find_child(anchor_name, true, false) as Node3D
-	if anchor == null:
-		return Vector3.ZERO
-	var relative := Transform3D.IDENTITY
-	var cursor: Node = anchor
-	while cursor and cursor != self:
-		if cursor is Node3D:
-			relative = cursor.transform * relative
-		cursor = cursor.get_parent()
-	return relative.origin
-
-func _animate_breed_shot() -> void:
-	if not is_instance_valid(breed_model):
-		return
-	if _breed_recoil and _breed_recoil.is_valid():
-		_breed_recoil.kill()
-	_breed_recoil = create_tween()
-	_breed_recoil.tween_property(breed_model, "position", BREED_HELD_POSITION + Vector3(0, 0.004, 0.02), 0.035)
-	_breed_recoil.tween_property(breed_model, "position", BREED_HELD_POSITION, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var model := breed_model if is_instance_valid(breed_model) else mascot_model
+	if is_instance_valid(model):
+		var anchor := model.find_child(anchor_name, true, false) as Node3D
+		if anchor:
+			return _relative_to_gun(anchor).origin
+	match anchor_name:
+		"MouthAnchor":
+			var mouth := get_node_or_null("Mouth") as Node3D
+			if mouth:
+				return mouth.position + Vector3.FORWARD * 0.02
+		"GlassesAnchor":
+			var eye := get_node_or_null("Eye") as Node3D
+			if eye:
+				return Vector3(0, eye.position.y, eye.position.z - 0.01)
+		"CollarAnchor":
+			return Vector3(0, -0.09, 0.0)
+	return Vector3.ZERO
 
 func _create_mascot_visual() -> bool:
 	var scene := load(MAPPO_SCENE) as PackedScene
@@ -174,16 +171,17 @@ func _create_mascot_visual() -> bool:
 	add_child(fill)
 	return true
 
-func _animate_mascot_shot() -> void:
-	if not is_instance_valid(mascot_model):
+func _animate_dog_shot() -> void:
+	if not is_instance_valid(mascot_model) and not is_instance_valid(breed_model):
 		return
-	if mascot_model.has_method("bark"):
+	if is_instance_valid(mascot_model):
 		mascot_model.bark()
-	if _mascot_recoil and _mascot_recoil.is_valid():
-		_mascot_recoil.kill()
-	_mascot_recoil = create_tween()
-	_mascot_recoil.tween_property(mascot_model, "position", MAPPO_HELD_POSITION + Vector3(0, 0.005, 0.025), 0.035)
-	_mascot_recoil.tween_property(mascot_model, "position", MAPPO_HELD_POSITION, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if _recoil and _recoil.is_valid():
+		_recoil.kill()
+	var kick := Vector3(0, 0.005, 0.025) if is_instance_valid(mascot_model) else Vector3(0, 0.004, 0.02)
+	_recoil = create_tween()
+	_recoil.tween_property(self, "_recoil_offset", kick, 0.035)
+	_recoil.tween_property(self, "_recoil_offset", Vector3.ZERO, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func _dog_part(part_name: String, dimensions: Vector3, offset: Vector3, color: Color) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
@@ -245,8 +243,7 @@ func fire(origin: Vector3, direction: Vector3, w_position: float = 0.0) -> void:
 		var spread_direction = _apply_accuracy_spread(direction)
 		_spawn_projectile(origin, spread_direction, crit_tiers > 0, w_position, crit_tiers)
 	
-	_animate_mascot_shot()
-	_animate_breed_shot()
+	_animate_dog_shot()
 	gun_fired.emit()
 	if current_ammo == 0:
 		reload()
@@ -310,13 +307,9 @@ func reload() -> void:
 	reload_duration = get_reload_seconds()
 	reload_remaining = reload_duration
 	_reload_base_transform = transform
-	for recoil in [_mascot_recoil, _breed_recoil]:
-		if recoil and recoil.is_valid():
-			recoil.kill()
-	if is_instance_valid(breed_model):
-		breed_model.position = BREED_HELD_POSITION
-	if is_instance_valid(mascot_model):
-		mascot_model.position = MAPPO_HELD_POSITION
+	if _recoil and _recoil.is_valid():
+		_recoil.kill()
+	_recoil_offset = Vector3.ZERO
 	_reload_head = breed_model.find_child("HeadRoot", true, false) as Node3D if is_instance_valid(breed_model) else null
 	if is_instance_valid(_reload_head):
 		_reload_head_base_basis = _reload_head.basis
@@ -353,10 +346,12 @@ func _animate_reload() -> void:
 		if is_instance_valid(mascot_model):
 			mascot_model.bark()
 	if is_instance_valid(_reload_treat):
-		var mouth := get_breed_anchor("MouthAnchor") if is_instance_valid(breed_model) else Vector3(0, -0.06, -0.2)
-		_reload_treat.position = mouth + Vector3(0.13 * (1.0 - progress), 0.09 * envelope, -0.18 * (1.0 - progress))
-		_reload_treat.rotation.z = progress * TAU
-		_reload_treat.visible = progress < 0.85 and _reload_delay <= 0.0
+		var mouth := get_breed_anchor("MouthAnchor")
+		# Finish the arc at the mouth before the dog returns to neutral.
+		var approach := minf(progress / 0.85, 1.0)
+		_reload_treat.position = mouth + Vector3(0.13 * (1.0 - approach), 0.09 * sin(PI * approach), -0.18 * (1.0 - approach))
+		_reload_treat.rotation.z = approach * TAU
+		_reload_treat.visible = approach < 1.0 and _reload_delay <= 0.0
 
 func _finish_reload() -> void:
 	transform = _reload_base_transform
@@ -479,7 +474,10 @@ func refresh_item_visuals() -> void:
 		if is_instance_valid(_reload_head):
 			_reload_head.basis = _reload_head_base_basis
 		_restore_reload_attachments()
+	var offset := _recoil_offset
+	_recoil_offset = Vector3.ZERO
 	load("res://scripts/items/item_attachments.gd").refresh_gun(self)
+	_recoil_offset = offset
 	if is_reloading:
 		_capture_reload_head_attachments()
 		_animate_reload()

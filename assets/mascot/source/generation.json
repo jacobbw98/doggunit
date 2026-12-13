@@ -31,8 +31,8 @@
     "path": "../mappo.glb",
     "triangles": 2130,
     "vertices": 4704,
-    "bytes": 178328,
-    "sha256": "8776ac5cf90ba980f06d02527990955435a45266150f96f5c6fb069a390918c9",
+    "bytes": 180092,
+    "sha256": "195af19ae79c32ef10825dd49a7f65b36dc472758fa8e1c13bdc1822455f9a06",
     "rigged": false,
     "animated": true
   },
@@ -41,7 +41,7 @@
     "ram_gb": 128,
     "torch": "2.11+cu128"
   },
-  "runtime": "Two meshes with matte flat-color materials: static body and hinged lower jaw. Blender +Y forward exports as Godot -Z, source and adapter height 1.46 m, paws grounded at zero. Embedded Mappo_Shoot node animation opens/closes jaw over 0.32 seconds in Godot; GeneratedMascot.bark() restarts it on each successful shot. Existing idle breathing and weapon recoil remain compatible. No skeletal rig.",
+  "runtime": "Three meshes use matte flat colors. HeadRoot lifts the head and hinged lower jaw together while the body and tail stay fixed. Blender +Y forward exports as Godot -Z, source and adapter height 1.46 m, paws grounded at zero. Embedded Mappo_Shoot node animation opens/closes jaw over 0.32 seconds in Godot; GeneratedMascot.bark() restarts it on each successful shot. Existing idle breathing and weapon recoil remain compatible. No skeletal rig.",
   "note": "Original private photos are not copied into the repository. Qwen/FLUX skipped. Raw pipeline output is preserved in asset-studio-master/outputs/mappo-lowpoly/generated. At this low budget the pipeline used a voxel proxy; unused LODs exceeded their target budgets. Main model has 1619 triangles.",
   "user_corrections": "Approved head/body orientation preserved. Legs now black with white toe patches: white surface area reduced by 89.9%. Original reference image is generation history and predates mesh/material corrections.",
   "previous_asset": {
@@ -55,6 +55,7 @@
   "style_revision": {
     "source": "mappo-katamari.blend",
     "authoring_script": "style_mappo.py",
+    "attachment_revision": "The saved Blender scene predates the rigid HeadRoot. Rebuild with style_mappo.py to retain MouthAnchor, GlassesAnchor and CollarAnchor when exporting.",
     "backup": "mappo-pre-katamari.glb",
     "preview": "mappo-katamari-preview.png",
     "references": [
@@ -67,7 +68,7 @@
     "head_revision": "Nearly cubic skull (0.64:0.64:0.60), smaller single-facet bevels, closer eye spacing, raised ear roots; overall source height normalized to 1.46 m.",
     "snout_revision": "Longer pyramid muzzle: widened cheek base at y=.62 (half-width .185, half-height .17) to small square nose cap at y=1.085, with four flat sides.",
     "face_revision": "Eyes raised .035 in authoring units. Recessed and narrower lower jaw creates a side overbite. Four fixed upper front incisors show when closed; inward upper canines are physically covered by the closed jaw and revealed by opening. Tongue and lower teeth remain tucked inside when closed.",
-    "whisker_revision": "Three thin, straight tapered black polygon whiskers on each side of the upper muzzle, attached to the static body mesh. RGB is exactly zero and specular reflection is disabled in Blender and the Godot matte adapter.",
+    "whisker_revision": "Three thin, straight tapered black polygon whiskers on each side of the upper muzzle, attached to the head mesh. RGB is exactly zero and specular reflection is disabled in Blender and the Godot matte adapter.",
     "ear_revision": "Reference photo 20250321_131812.jpg: 55% taller and 30% wider ears, now with single sharp apexes and pointed triangular inner panels.",
     "mouth_animation": {
       "name": "Mappo_Shoot",

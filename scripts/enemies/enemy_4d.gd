@@ -3,6 +3,8 @@
 class_name Enemy4D
 extends CharacterBody3D
 
+const DOG_SADDLE := preload("res://assets/enemies/dog_saddle.glb")
+
 signal died(enemy: Enemy4D)
 signal damaged(current_health: int, max_health: int)
 signal boss_phase_changed(phase: int)
@@ -24,6 +26,10 @@ var _ice_shell: MeshInstance3D
 var _warning_ring: MeshInstance3D
 var _attack_stats: GunStats
 var _dolphin_model: Node3D
+var _gun_root: Node3D
+var _muzzle_flash: MeshInstance3D
+var _slice_scale := 1.0
+var _slice_offsets: Dictionary[Node3D, Vector3] = {}
 var _visual_clock: float = 0.0
 var _animated_fins: Array[Node3D] = []
 
@@ -196,6 +202,11 @@ func _ready() -> void:
 	if get_node_or_null("CollisionShape3D") == null:
 		_create_collision()
 
+	for part_name in ["MeshInstance3D", "GunMesh", "CollisionShape3D", "HeadCollision", "HealthBarContainer", "DolphinName"]:
+		var part := get_node_or_null(part_name) as Node3D
+		if part:
+			_slice_offsets[part] = part.position
+
 	# Initialize 4D mode
 	if enable_4d_mode:
 		_init_4d_mode()
@@ -274,52 +285,74 @@ func _create_fallback_dolphin(body: Node3D) -> void:
 	dorsal.material_override = material
 	body.add_child(dorsal)
 
+func _dolphin_part_bounds(pattern: String) -> AABB:
+	if _dolphin_model:
+		var part := _dolphin_model.find_child(pattern, true, false) as MeshInstance3D
+		if part:
+			return _dolphin_model.transform * part.transform * part.get_aabb()
+	return AABB()
+
 func _create_carried_dog() -> void:
-	var gun_root := Node3D.new()
-	gun_root.name = "GunMesh"
-	gun_root.position = Vector3(_body_radius * 1.7, _body_height * 0.56, -_body_radius * 0.65)
-	add_child(gun_root)
+	# Tall hats and backpacks change the GLB normalization. Fit a saddle to
+	# the actual torso, independent of the movement capsule and accessories.
+	var torso := _dolphin_part_bounds("DolphinBody*")
+	if not torso.has_volume():
+		torso = AABB(Vector3(-0.35, _body_height * 0.46 - 0.25, -0.725), Vector3(0.7, 0.5, 1.45))
+	var dog_scale := torso.size.y * 0.46
+	_gun_root = Node3D.new()
+	_gun_root.name = "GunMesh"
+	_gun_root.position = Vector3(torso.end.x, torso.get_center().y, torso.get_center().z - torso.size.z * 0.27)
+	_gun_root.position += Vector3(0.85, 0.26, 0) * dog_scale
+	add_child(_gun_root)
+	var dog: Node3D
 	var path := DogBreeds.model_path(gun_stats.breed_id)
 	if ResourceLoader.exists(path):
 		var packed := load(path) as PackedScene
 		if packed:
-			var dog := packed.instantiate() as Node3D
+			dog = packed.instantiate() as Node3D
 			dog.name = "CarriedDog"
-			dog.scale = Vector3.ONE * (0.36 if not is_boss() else 0.60)
-			gun_root.add_child(dog)
+			dog.scale = Vector3.ONE * dog_scale
+			dog.position.y = -RoomEconomy.model_bounds(dog, dog.transform).position.y
+			_gun_root.add_child(dog)
+	var saddle := DOG_SADDLE.instantiate() as Node3D
+	saddle.name = "Saddle"
+	saddle.scale = Vector3.ONE * dog_scale
+	saddle.position = Vector3(-0.50, -0.09, 0) * dog_scale
+	_gun_root.add_child(saddle)
 	# A glowing type tag links the visible dog to its eventual fixed-type drop.
 	var tag := MeshInstance3D.new()
 	tag.name = "DogTypeTag"
 	var badge := SphereMesh.new()
-	badge.radius = 0.075
-	badge.height = 0.15
+	badge.radius = dog_scale * 0.18
+	badge.height = badge.radius * 2.0
 	badge.radial_segments = 8
 	badge.rings = 4
 	tag.mesh = badge
-	tag.position = Vector3(0.16, 0.16, -0.16)
-	var type_color: Color = [Color("ef713e"), Color("ba73df"), Color("75d9fa"), Color("75df86")][gun_stats.gun_type]
+	tag.position = Vector3(0.35, -0.08, -0.58) * dog_scale
+	var type_color := DogBreeds.apply_type_color(dog, gun_stats.gun_type)
 	var tag_material := StandardMaterial3D.new()
 	tag_material.albedo_color = type_color
 	tag_material.emission_enabled = true
 	tag_material.emission = type_color
 	tag_material.emission_energy_multiplier = 0.65
 	tag.material_override = tag_material
-	gun_root.add_child(tag)
-	var muzzle := MeshInstance3D.new()
-	muzzle.name = "MuzzleFlash"
+	_gun_root.add_child(tag)
+	_muzzle_flash = MeshInstance3D.new()
+	_muzzle_flash.name = "MuzzleFlash"
 	var flash := SphereMesh.new()
-	flash.radius = 0.15
-	flash.height = 0.3
-	muzzle.mesh = flash
-	muzzle.position = Vector3(_body_radius * 1.7, _body_height * 0.6, -_body_radius - 0.30)
+	flash.radius = dog_scale * 0.3
+	flash.height = flash.radius * 2.0
+	_muzzle_flash.mesh = flash
+	var mouth := dog.find_child("MouthAnchor", true, false) as Node3D if dog else null
+	_muzzle_flash.position = _gun_root.to_local(mouth.global_position) if mouth else Vector3(0, 0.6, -0.7) * dog_scale
 	var glow := StandardMaterial3D.new()
 	glow.albedo_color = type_color
 	glow.emission_enabled = true
 	glow.emission = type_color
 	glow.emission_energy_multiplier = 3.0
-	muzzle.material_override = glow
-	muzzle.visible = false
-	add_child(muzzle)
+	_muzzle_flash.material_override = glow
+	_muzzle_flash.visible = false
+	_gun_root.add_child(_muzzle_flash)
 
 func _create_status_visuals(body: Node3D) -> void:
 	_ice_shell = MeshInstance3D.new()
@@ -360,10 +393,12 @@ func _process(delta: float) -> void:
 	_visual_clock += delta
 	if _dolphin_model:
 		_dolphin_model.position.y = sin(_visual_clock * 2.6) * 0.035
+		_gun_root.position.y = (_slice_offsets[_gun_root].y + _dolphin_model.position.y) * _slice_scale
 	for fin in _animated_fins:
 		if is_instance_valid(fin):
 			var rest: Vector3 = fin.get_meta("rest_rotation", Vector3.ZERO)
 			fin.rotation = rest + Vector3(sin(_visual_clock * 5.0) * 0.06, 0, 0)
+
 func _create_collision() -> void:
 	var collision := CollisionShape3D.new()
 	collision.name = "CollisionShape3D"
@@ -375,6 +410,18 @@ func _create_collision() -> void:
 	collision.position.y = _body_height * 0.5
 
 	add_child(collision)
+
+	# The forehead sits forward of the upright capsule. Give it a contact
+	# shape on the same body so side-on hits still resolve to this enemy.
+	var head := _dolphin_part_bounds("DolphinForehead*")
+	if head.has_volume():
+		var head_collision := CollisionShape3D.new()
+		head_collision.name = "HeadCollision"
+		var sphere := SphereShape3D.new()
+		sphere.radius = head.size[head.size.min_axis_index()] * 0.5
+		head_collision.shape = sphere
+		head_collision.position = head.get_center()
+		add_child(head_collision)
 
 	# Set collision layers: Layer 4 = enemies
 	# Collide with world (1) and player (2) for physics-based gameplay
@@ -498,23 +545,22 @@ func _update_slice_visibility(slice_w: float) -> void:
 	var scale_factor: float = sqrt(1.0 - (w_distance / ENEMY_W_RADIUS) * (w_distance / ENEMY_W_RADIUS))
 	scale_factor = max(scale_factor, 0.1)  # Minimum scale to stay visible
 
-	# Apply scale to mesh
-	var mesh_node = get_node_or_null("MeshInstance3D")
-	if mesh_node:
-		mesh_node.scale = Vector3(scale_factor, scale_factor, scale_factor)
-
-	# Scale gun mesh too
-	var gun_node = get_node_or_null("GunMesh")
-	if gun_node:
-		gun_node.scale = Vector3(scale_factor, scale_factor, scale_factor)
-
-	# Scale collision shape
-	var collision_node = get_node_or_null("CollisionShape3D")
-	if collision_node:
-		collision_node.scale = Vector3(scale_factor, scale_factor, scale_factor)
-
+	_set_slice_scale(scale_factor)
 	visible = true
 	collision_layer = 4
+
+## The visible cross-section shrinks around the enemy's feet. Scale the
+## offsets as well, or the saddle, hitbox and labels float off the body.
+func _set_slice_scale(factor: float) -> void:
+	if _slice_scale == factor:
+		return
+	_slice_scale = factor
+	for part in _slice_offsets:
+		var offset := _slice_offsets[part]
+		if part == _gun_root and _dolphin_model:
+			offset.y += _dolphin_model.position.y
+		part.position = offset * factor
+		part.scale = Vector3.ONE * factor
 
 ## Check if enemy can attack (must be in similar W position as target)
 func _can_attack_target() -> bool:
@@ -542,7 +588,7 @@ func _physics_process(delta: float) -> void:
 	# Handle frozen state
 	if frozen_timer > 0 or stunned_timer > 0:
 		stunned_timer = maxf(0.0, stunned_timer - delta)
-		var stars := get_node_or_null("StunStars")
+		var stars := get_node_or_null("StunStars") as Node3D
 		if stars:
 			stars.visible = stunned_timer > 0.0
 			stars.rotation.y += delta * 4.0
@@ -599,15 +645,7 @@ func _sync_position_4d() -> void:
 func _reset_to_full_visibility() -> void:
 	visible = true
 	collision_layer = 4
-	var mesh_node = get_node_or_null("MeshInstance3D")
-	if mesh_node:
-		mesh_node.scale = Vector3.ONE
-	var gun_node = get_node_or_null("GunMesh")
-	if gun_node:
-		gun_node.scale = Vector3.ONE
-	var collision_node = get_node_or_null("CollisionShape3D")
-	if collision_node:
-		collision_node.scale = Vector3.ONE
+	_set_slice_scale(1.0)
 
 func _physics_process_3d(delta: float) -> void:
 	# First check if we're inside a RoomSphere4D
@@ -1095,9 +1133,8 @@ func _fire_at_target() -> void:
 		_warning_ring.scale = Vector3.ONE * 0.5
 
 func _muzzle_position() -> Vector3:
-	var flash := get_node_or_null("MuzzleFlash") as Node3D
-	if flash:
-		return flash.global_position
+	if _muzzle_flash:
+		return _muzzle_flash.global_position
 	return global_position + global_basis.y * _body_height * 0.6 - global_basis.z * (_body_radius + 0.25)
 
 func _update_attack_windup(delta: float) -> void:
@@ -1125,9 +1162,8 @@ func _release_attack() -> void:
 		if global_position.distance_to(target.global_position) <= attack_range and target.has_method("take_damage"):
 			target.take_damage(roundi(9.0 * sqrt(difficulty)), enemy_type)
 		return
-	var muzzle := get_node_or_null("MuzzleFlash") as MeshInstance3D
-	if muzzle:
-		muzzle.visible = true
+	if _muzzle_flash:
+		_muzzle_flash.visible = true
 		get_tree().create_timer(0.1).timeout.connect(_hide_muzzle_flash)
 	var shot_count: int = 1
 	var spacing: float = 0.12
@@ -1147,9 +1183,8 @@ func _release_attack() -> void:
 	_attack_number += 1
 
 func _hide_muzzle_flash() -> void:
-	var muzzle := get_node_or_null("MuzzleFlash") as MeshInstance3D
-	if muzzle:
-		muzzle.visible = false
+	if _muzzle_flash:
+		_muzzle_flash.visible = false
 
 func _on_4d_position_changed(new_pos: Vector4D) -> void:
 	position_4d = new_pos
@@ -1229,11 +1264,13 @@ func freeze(duration: float) -> void:
 
 func stun(duration: float) -> void:
 	stunned_timer = maxf(stunned_timer, duration * (0.35 if is_boss() else 1.0))
-	var stars := get_node_or_null("StunStars")
+	var stars := get_node_or_null("StunStars") as Node3D
 	if stars == null:
 		stars = Node3D.new()
 		stars.name = "StunStars"
-		stars.position.y = _body_height + 0.25
+		_slice_offsets[stars] = Vector3.UP * (_body_height + 0.25)
+		stars.position = _slice_offsets[stars] * _slice_scale
+		stars.scale = Vector3.ONE * _slice_scale
 		add_child(stars)
 		for i in range(3):
 			var mesh := MeshInstance3D.new()

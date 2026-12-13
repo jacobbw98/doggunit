@@ -54,6 +54,7 @@ var scroll_4d_enabled: bool = false  # Controlled by debug console "4d" command
 var fly_mode: bool = false  # Controlled by debug console "noclip" command
 
 # Sphere walking state
+const GROUND_CLEARANCE := 2.0
 var sphere_facing: Vector3 = Vector3.FORWARD  # Facing direction on surface (tangent to surface)
 var current_gravity_up: Vector3 = Vector3.UP  # Current surface up direction
 
@@ -283,7 +284,7 @@ func _physics_process_3d(delta: float, direction: Vector3, speed: float, raw_inp
 		
 		# Clamp player to stay inside sphere (portal holes in mesh will allow traversal)
 		# Skip clamping if aligned with a portal hole (allows natural walk-through)
-		var max_dist := room_radius - 2.0 * size_multiplier
+		var max_dist := room_radius - GROUND_CLEARANCE * size_multiplier
 		var current_dist := global_position.distance_to(room_center)
 		
 		if current_dist > max_dist:
@@ -409,7 +410,7 @@ func _physics_process_3d(delta: float, direction: Vector3, speed: float, raw_inp
 			dir_from_center = dir_from_center.normalized()
 			
 			# Clamp to inside the sphere with buffer
-			var max_dist := nearest_radius - 2.0 * size_multiplier
+			var max_dist := nearest_radius - GROUND_CLEARANCE * size_multiplier
 			if nearest_dist > max_dist or nearest_dist < 1.0:
 				# Teleport to safe position inside the room
 				global_position = nearest_center + dir_from_center * max_dist
@@ -658,6 +659,18 @@ func register_freezing_hit(roll: float = -1.0) -> bool:
 		freeze(2.0)
 		return true
 	return false
+
+## Measure reach at normal body and eye height on this same patch of floor.
+## Only subtract the added clearance from growth, preserving any jump height.
+func get_interaction_origin(room: Node3D, from_eye: bool) -> Vector3:
+	if size_multiplier <= 1.0:
+		return camera.global_position if from_eye else global_position
+	var radial := global_position - room.global_position
+	var added_height := GROUND_CLEARANCE * (size_multiplier - 1.0)
+	# Portal openings can waive the floor clamp. Never project through a wall.
+	var clearance := maxf(0.0, room.radius - radial.length() - GROUND_CLEARANCE)
+	var origin := global_position + radial.normalized() * minf(added_height, clearance)
+	return origin + global_basis * _base_camera_position if from_eye else origin
 
 func set_size_multiplier(factor: float) -> void:
 	size_multiplier = factor

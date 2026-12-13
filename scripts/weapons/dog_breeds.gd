@@ -35,6 +35,26 @@ static func get_definition(id: String) -> Dictionary:
 static func model_path(id: String) -> String:
 	return "res://assets/dogs/%s.glb" % id if not get_definition(id).is_empty() else ""
 
+# Apply per-instance overrides so two dogs sharing a breed can show different types.
+static func apply_type_color(model: Node3D, type: GunTypes.Type) -> Color:
+	var type_color := Color("ff8a57")
+	match type:
+		GunTypes.Type.IMPLOSIVE: type_color = Color("ad83d4")
+		GunTypes.Type.FREEZING: type_color = Color("74d8ed")
+		GunTypes.Type.ACCELERATING: type_color = Color("9be472")
+	if not is_instance_valid(model):
+		return type_color
+	for part in model.find_children("*", "MeshInstance3D", true, false):
+		if not part.mesh:
+			continue
+		for surface in range(part.mesh.get_surface_count()):
+			var material: Material = part.mesh.surface_get_material(surface)
+			if material is StandardMaterial3D and material.resource_name == "TypeCollar":
+				var collar := material.duplicate() as StandardMaterial3D
+				collar.albedo_color = type_color
+				part.set_surface_override_material(surface, collar)
+	return type_color
+
 static func create_stats(rng: RandomNumberGenerator, breed_id: String = "", rarity: int = GunTypes.Rarity.OK) -> GunStats:
 	assert(rng != null, "Dog breed generation requires the run's seeded RNG.")
 	var definition := get_definition(breed_id)

@@ -26,7 +26,7 @@ var _bark_time: float = 0.0
 var _shoot_player: AnimationPlayer
 var _shoot_animation: StringName
 var _neck_extension := 0.0
-var _neck_materials: Array = []
+var _head_root: Node3D
 const SHOOT_ANIMATION := "Mappo_Shoot"
 
 
@@ -50,6 +50,7 @@ func rebuild_model() -> void:
 	_has_mesh_bounds = false
 	_time = 0.0
 	_bark_time = 0.0
+	_head_root = null
 	_shoot_player = null
 	_shoot_animation = &""
 	if model == null:
@@ -77,6 +78,8 @@ func rebuild_model() -> void:
 	var center := source_bounds.get_center()
 	placement.position = -Vector3(center.x, source_bounds.position.y, center.z) * normalization_scale + model_offset
 	normalized_bounds = placement.transform * source_bounds
+	_head_root = imported_model.find_child("HeadRoot", true, false) as Node3D
+	set_neck_extension(_neck_extension)
 
 
 func _soften_materials(node: Node) -> void:
@@ -146,25 +149,10 @@ func _process(delta: float) -> void:
 	var pulse := sin((_bark_time / 0.30) * PI) if _bark_time > 0.0 else 0.0
 	body_root.scale = Vector3(1.0, 1.0 + sin(_time * 1.9) * 0.006 * idle + pulse * 0.012, 1.0)
 	body_root.rotation.x = pulse * 0.025
-	for entry in _neck_materials:
-		if is_instance_valid(entry[0]):
-			entry[1].set_shader_parameter("mesh_to_mascot", global_transform.affine_inverse() * entry[0].global_transform)
 
+# The jaw pivot and face anchors share this rigid root. Moving it preserves
+# the imported materials, the mouth animation and the tail silhouette.
 func set_neck_extension(amount: float) -> void:
 	_neck_extension = amount
-	if _neck_materials.is_empty():
-		for mesh in body_root.find_children("*", "MeshInstance3D", true, false):
-			for surface in range(mesh.mesh.get_surface_count()):
-				var source := mesh.get_active_material(surface) as StandardMaterial3D
-				if source == null:
-					continue
-				var mat := ShaderMaterial.new()
-				mat.shader = load("res://resources/shaders/spring_neck.gdshader")
-				mat.set_shader_parameter("fur_color", source.albedo_color)
-				if source.albedo_texture:
-					mat.set_shader_parameter("fur_texture", source.albedo_texture)
-				mat.set_shader_parameter("mesh_to_mascot", global_transform.affine_inverse() * mesh.global_transform)
-				_neck_materials.append([mesh, mat, source, surface])
-	for entry in _neck_materials:
-		entry[1].set_shader_parameter("extension", amount)
-		entry[0].set_surface_override_material(entry[3], entry[1] if amount > 0.0 else entry[2])
+	if is_instance_valid(_head_root):
+		_head_root.position.y = amount / normalization_scale

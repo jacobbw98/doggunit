@@ -5,6 +5,10 @@ const SPIN_COST: int = 3
 const SPIN_SECONDS: float = 1.2
 const MODEL_HEIGHT: float = 4.2
 const DISPLAY_SCALE: float = MODEL_HEIGHT / 2.1
+# The cabinet's lever shifts the GLB centre to the right of the reel bank.
+# Positions on the original 1.6 m model, just in front of its raised symbols.
+const REEL_CENTER := Vector3(-0.0773, 0.934, -0.34) * (MODEL_HEIGHT / 1.6)
+const REEL_SPACING := 0.1924 * (MODEL_HEIGHT / 1.6)
 enum Outcome { JACKPOT, ITEM, BONES, NOTHING }
 var run: Node
 var room: Node3D
@@ -36,18 +40,21 @@ func _ready() -> void:
 	_label.position.y = 2.50 * DISPLAY_SCALE
 	add_child(_label)
 	for index in range(3):
-		var reel := RoomEconomy.make_label("?", Color(1.0, 0.92, 0.55))
+		# Let the original icons show until the first spin.
+		var reel := RoomEconomy.make_label("", Color("20182e"))
 		reel.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		# Label3D's text front points +Z; the GLB cabinet front points -Z.
 		reel.rotation.y = PI
-		reel.position = Vector3((index - 1) * 0.30, 1.25, -0.45) * DISPLAY_SCALE
-		reel.font_size = 32
-		reel.pixel_size *= DISPLAY_SCALE
+		reel.position = REEL_CENTER + Vector3.RIGHT * (index - 1) * REEL_SPACING
+		reel.font_size = 96
+		reel.pixel_size = MODEL_HEIGHT * 0.055 / reel.font_size
+		reel.outline_size = 9
+		reel.outline_modulate = Color("fff8da")
 		add_child(reel)
 		_reels.append(reel)
 
 func get_interaction_position() -> Vector3:
-	return to_global(Vector3(0, 1.25, -0.45) * DISPLAY_SCALE)
+	return to_global(REEL_CENTER)
 
 func requires_interaction() -> bool:
 	return true

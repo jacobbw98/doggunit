@@ -52,7 +52,9 @@ func populate(room: Node3D, seed_value: int) -> void:
 		if room.room_type in [1, 3, 4]:
 			size *= 0.75
 		var basis_value := Basis.looking_at(forward, up).scaled(Vector3(size, size, size))
-		var pose := Transform3D(basis_value, direction * (radius - 0.045))
+		# Root each tuft on the same sphere as the scenery. An inward
+		# offset leaves a visible gap when seen at grazing angles.
+		var pose := Transform3D(basis_value, direction * radius)
 		var tint := Color(rng.randf_range(0.86, 1.14), rng.randf_range(0.91, 1.10), rng.randf_range(0.80, 1.13))
 		var octant := (1 if direction.x > 0.0 else 0) + (2 if direction.y > 0.0 else 0) + (4 if direction.z > 0.0 else 0)
 		batches[octant].append([pose, tint])

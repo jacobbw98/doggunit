@@ -37,9 +37,6 @@ var decoration_profiles: Dictionary = {
 const MIN_DECORATION_SPACING: float = 3.0
 const MIN_PORTAL_DISTANCE: float = 6.0
 
-## How far inside the wall to place model origins (units from wall toward center)
-const WALL_INSET: float = 0.15
-
 func _init() -> void:
 	_build_model_catalog()
 	_rng.randomize()
@@ -136,7 +133,7 @@ func decorate_room(room: Node, room_type: int, portal_positions: Array) -> void:
 func _find_surface_point(center: Vector3, radius: float, portal_dirs: Array, placed: Array, attempts: int) -> Vector3:
 	for _i in range(attempts):
 		var dir := Vector3(_rng.randf_range(-1,1), _rng.randf_range(-1,1), _rng.randf_range(-1,1)).normalized()
-		var pt: Vector3 = center + dir * (radius - WALL_INSET)
+		var pt: Vector3 = center + dir * radius
 		
 		var blocked := false
 		for pd in portal_dirs:

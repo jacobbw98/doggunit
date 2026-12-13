@@ -79,8 +79,10 @@ func _create_mesh() -> void:
 	var sphere_mesh := SphereMesh.new()
 	sphere_mesh.radius = radius
 	sphere_mesh.height = radius * 2
-	sphere_mesh.radial_segments = 48
-	sphere_mesh.rings = 32
+	# Keep the chord error under 3 cm even in the 40 m boss room,
+	# so the floor doesn't swallow short grass between vertices.
+	sphere_mesh.radial_segments = 128
+	sphere_mesh.rings = 63
 	sphere_mesh.is_hemisphere = false
 	mesh_instance.mesh = sphere_mesh
 	
@@ -95,9 +97,9 @@ func _create_mesh() -> void:
 		shader_mat.set_shader_parameter("albedo_color", biome_colors[biome % biome_colors.size()])
 		shader_mat.set_shader_parameter("emission_color", glow_color * 0.3)
 		shader_mat.set_shader_parameter("emission_strength", 0.15)
-		shader_mat.set_shader_parameter("uv_scale", Vector2(8.0, 4.0))
 		
-		# Load grass texture
+		# The drier rock biome exposes more of the stone under the moss.
+		shader_mat.set_shader_parameter("stone_coverage", 0.64 if biome == 1 else 0.34)
 		var grass_texture = load("res://assets/textures/grass_lowpoly.png")
 		if grass_texture:
 			shader_mat.set_shader_parameter("albedo_texture", grass_texture)
