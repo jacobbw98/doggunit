@@ -18,11 +18,11 @@ void fragment(){
 		float spots = sin(n.x*21.)*sin(n.z*21.)*sin(n.y*21.);
 		ALBEDO = mix(paint,paint*.62,step(.5,sin(wave)));
 		if(spots>.6){ ALBEDO = mix(paint,vec3(1.),.54); }
-		EMISSION = paint * (.22+pow(1.-abs(dot(p,NORMAL)),3.));
+		EMISSION = paint * (.11+.44*pow(1.-abs(dot(p,NORMAL)),3.));
 	}
 	ROUGHNESS = .92;
 }
 void light(){
 	float band = dot(NORMAL,LIGHT);
-	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * ATTENUATION * (.10 + step(-.1,band)*.42 + step(.54,band)*.36) / PI;
+	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * ATTENUATION * (.10 + step(-.1,band)*.29 + step(.54,band)*.21) / PI;
 }

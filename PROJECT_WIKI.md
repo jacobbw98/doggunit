@@ -19,7 +19,7 @@
 
 ---
 
-[Arcade and shop rules](#velvets-arcade) · [Art lab](#art-lab-and-recording) · [Playtest](#december-playtest) · [Item table](data/items.csv)
+[Plush Toy, cover and music](#plush-toy) · [Arcade and shop rules](#velvets-arcade) · [Art lab](#art-lab-and-recording) · [Playtest](#december-playtest) · [Item table](data/items.csv)
 
 ## Five-floor campaign
 
@@ -30,13 +30,46 @@ Press **F5** and start a walk from the menu. Seed **20260929** reproduces a seve
 | 1 · Burrow | Five to seven flat, tiled chambers connected by short passages. The seed selects turns, length and beetle positions. | Strafe when a Jellybug crouches. Clear each group to open its paw gate. Follow the numbers. The final clear shrinks the player. |
 | 2 · Sphere Soup | Four to six convex worlds amid changing cross-sections of hyperspheres. Gravity points toward the local center. | Clear each shell encounter, then approach the pink ring from the route side. Blue leads back. Follow the bearing in the HUD if the ring is over the horizon. |
 | 2 · King Click | The crowned giant on the last planet has 545 HP. | Dodge sideways during the windup. At half health the king charges faster and sends a ring along the surface. Jump the ring. Defeat the king to collapse the planet and enter the singularity. |
-| 3–5 · Interior worlds | The original forest run with its three difficulty steps, items, shops, secrets and alpha encounters. Gravity points outward. | Collect drops and use **F** in the cleared alpha room. The third alpha ends the walk after you confirm. |
+| 3 · Beach | Walk on the inside of the sphere. Use beach huts and boulders for cover. | Defeat the alpha, then press **F** to continue. |
+| 4–5 · Forest | Two deeper floors with items, shops, secrets and alpha encounters. Gravity points outward. | Collect drops and use **F** in the cleared alpha room. The third alpha ends the walk after you confirm. |
 
-The opening grants one bone per foe, heals five HP per dungeon clear or seven per outer planet and refills magazines between stages. The same player, dogs, score, currency and seed continue into the forest. Later item and shop rules apply there. A retry starts a new walk.
+The opening grants one bone per foe, heals five HP per dungeon clear or seven per outer planet and refills magazines between stages. The same player, dogs, score, currency and seed continue onto the beach. Later item and shop rules apply there. A retry starts a new walk.
+
+## Plush Toy
+
+All five campaign floors use art-lab preset 17 with warm light, cool ambient fill, 18 tone bands and no ink outline. Jellybugs, crabs and dolphins squint and squash on impact. Stars scatter from hits and bursts. The screen edges briefly flare when you take damage.
+
+### Beach and breakable cover
+
+Level 3 wraps sand, turquoise shallows and foam around the inside of each sphere. Water is a surface pattern you can walk on. The arcade keeps its carpet. Try moving behind a striped cabana, then peek around the side. A parasol only stops a shot where it meets the pole or canopy.
+
+| Resistance | HP | Examples | Hits at 45 damage |
+| --- | ---: | --- | ---: |
+| Soft | 30 | Coral, palms, parasols, pines | 1 |
+| Medium | 95 | Crates, sand forts, cabanas, houses, oaks | 3 |
+| Hard | 225 | Breakwaters, rocks, wells, lighthouses | 5 |
+
+Scenery uses the triangles of the grounded model at rest. Wind and impact motion are visual. Projectiles stop at cover, including the shot that breaks it. Splash checks for intervening cover before damage. Broken props stay gone for the rest of that floor. Background clouds, walkable surfaces, portals and progression objects stay intact. Arcade cabinets retain their own damage and ejection rules.
+
+The nine [Sculta sources](assets/coast/source) rebuild with the same CLI as the campaign assets. For example, run `sculta eval --strict --scene --out assets/coast/palm.glb assets/coast/source/palm.sculta` and reimport in Godot. Adjust durability in [breakable.gd](scripts/level/breakable.gd). Run `godot --headless --script tests/plush_regression.gd` to check cover, splash protection, expressions and audio response.
+
+### Music and wind
+
+**M** pauses or resumes music during play. Sound effects stay active. Each floor has an original 16-bar instrumental loop. The loops and three short cues were synthesized for Doggun’it without third-party samples or music royalties.
+
+| Floor | Track | BPM |
+| --- | --- | ---: |
+| 1 | [Burrow](assets/music/floor_1.ogg) | 114 |
+| 2 | [Sphere Soup](assets/music/floor_2.ogg) | 96 |
+| 3 | [Beach](assets/music/floor_3.ogg) | 104 |
+| 4 | [Forest](assets/music/floor_4.ogg) | 88 |
+| 5 | [Finale](assets/music/floor_5.ogg) | 132 |
+
+[Soundscape](scripts/game/soundscape.gd) measures the master mix. Bass lifts the scene brightness. Higher frequencies stir loose fibres, softer props, clouds and grass. The camera stays steady. A replacement track needs no beat map. Replace its Ogg file and enable looping on import. To regenerate the original files, run `python3 assets/music/source/score.py` from the project root with NumPy and FFmpeg installed. This overwrites the eight audio files.
 
 ## Velvet’s arcade
 
-Every forest floor has one gambling room. In a campaign walk, **pay for one game per forest floor** to guarantee safe passage after defeating the alpha. A paid play earns the stamp even if you lose. The HUD tracks the stamp. If you skip the arcade, the exit offers a choice between returning to the floor and taking a 50% chance of losing the run. The coin flip costs no bones. It remains available if you run out of money or break every machine. The standalone three-floor development scene omits this exit rule.
+Every interior floor has one gambling room. In a campaign walk, **pay for one game per interior floor** to guarantee safe passage after defeating the alpha. A paid play earns the stamp even if you lose. The HUD tracks the stamp. If you skip the arcade, the exit offers a choice between returning to the floor and taking a 50% chance of losing the run. The coin flip costs no bones. It remains available if you run out of money or break every machine. The standalone three-floor development scene omits this exit rule.
 
 Shop prices are the catalog base multiplied by 2 to the power of the displayed floor minus one. For a 15-bone base, the campaign shops cost **60, 120 and 240** on floors 3, 4 and 5. This also applies to shop keys and bombs. Free drops and returned active items stay free.
 
@@ -46,19 +79,21 @@ Shop prices are the catalog base multiplied by 2 to the power of the displayed f
 | Fetch Fever | Press F to start and F again to stop the yellow marker in green within three seconds | Triple the stake on a hit. A miss or timeout loses the stake |
 | Biscuit Bank | F takes the first risk. Each further F risks the entire pot. E banks it while targeting this cabinet | Each roll has a 2 in 3 chance to double the pot. Four consecutive wins bank 16× automatically. Leaving the room forfeits an open pot |
 
-The two new games cost 5, 10 and 20 bones on forest floors 3, 4 and 5. All cabinets have 80 HP. Direct hits and bomb blasts cause damage. Breaking any cabinet, including by winning the slots jackpot, makes Velvet throw you into an adjacent room. The fox favors your entrance. You keep the payout and can return to use surviving machines. The ruined cabinet remains broken until the next floor.
+The two new games cost 5, 10 and 20 bones on campaign floors 3, 4 and 5. All cabinets have 80 HP. Direct hits and bomb blasts cause damage. Breaking any cabinet, including by winning the slots jackpot, makes Velvet throw you into an adjacent room. The fox favors your entrance. You keep the payout and can return to use surviving machines. The ruined cabinet remains broken until the next floor.
 
 ## Art lab and recording
 
 Use **F6** on any of the twenty [art lab scenes](scenes/art_lab) to compare the same models and camera under different colors, lighting, outlines, patterns and shading. The parameters live in [proof.gd](scenes/art_lab/proof.gd). These scenes are separate from the live campaign. The [sound checklist](SOUND_EFFECTS.md) groups recording requests by session and trigger.
 
-Sculta edits reduced the summed triangle count of GLB mesh definitions under `assets` and `resources/Models` from 82,958 to 48,780, including the new arcade and item assets. This count excludes source backups, runtime instances and procedural geometry. Mesh simplification was applied to individual closed components, retaining material slots and scene nodes. Reimport after editing the Sculta sources in `assets/items/source/arcade` or `assets/campaign/source`. The original Blender authoring files predate this simplification.
+Before the coast pack, Sculta edits reduced the summed triangle count of GLB mesh definitions under `assets` and `resources/Models` from 82,958 to 48,780, including the new arcade and item assets. This count excludes source backups, runtime instances and procedural geometry. Mesh simplification was applied to individual closed components, retaining material slots and scene nodes. Reimport after editing the Sculta sources in `assets/items/source/arcade` or `assets/campaign/source`. The original Blender authoring files predate this simplification.
 
 ## December playtest
 
+The Plush Toy build reached the beach in 59.45 seconds on seed 20260929 using strafing and jumping, with 87 HP left after healing. The table below records earlier builds for comparison.
+
 The opening was exercised through ordinary input events at 60 physics ticks per second in Godot 4.8. The driver reads world positions to aim and navigate. It uses the starter pup, normal ammo, movement, jumping, reloads and damage. There is no invulnerability, enemy deletion, direct damage or repositioning. This is a repeatable control test with assisted aim, not a human difficulty estimate. Layout seeds do not fix every critical hit or spread roll.
 
-| Seed | Play style | Time to forest | Damage taken | HP at transition |
+| Seed | Play style | Time to floor 3 | Damage taken | HP at transition |
 | --- | --- | ---: | ---: | ---: |
 | 31 | Strafe and jump | 57.3 s | 33 | 74 |
 | 73921 | Strafe and jump | 55.0 s | 26 | 81 |
@@ -73,13 +108,13 @@ The changes give large beetles more staying power, move crabs into range sooner 
 - [Opening](scripts/campaign/opening.gd) builds both stages with a private random generator. The second seed stream is independent of dungeon combat. The background slices use radius √(R² − ΔW²) and disappear outside their W extent. The colored route planets are the walkable worlds.
 - [SurfacePortal](scripts/campaign/surface_portal.gd) reuses PortalDoor's ring, swept crossing, paired seals and traversal assistance. Separated planets require a transformation between tangent frames. It maps position, velocity, heading and shot direction into the receiver and updates W. Inside the forest, touching rooms retain continuous XYZ and change W only.
 - [Critter](scripts/campaign/critter.gd) drives alternating feet, windup squash, claw motion, dashes, hit flashes and the second-phase wave. The wave follows a circle of constant angular distance from impact.
-- [RunManager](scripts/game/run_manager.gd) uses `display_floor()` for the HUD. Forest `current_floor` stays 1–3 to preserve existing seeds, difficulty and rewards.
+- [RunManager](scripts/game/run_manager.gd) uses `display_floor()` for the HUD. Interior `current_floor` stays 1–3 to preserve existing seeds, difficulty and rewards.
 
 ### Movement and art
 
 Ground acceleration is 105 units/s² and braking is 130 units/s² at the default speed of 8 units/s. A jump press waits up to 110 ms for landing. A 75 ms grace window covers a late press after leaving a ledge. The player controller keeps slide and bunny-hop momentum. Only the held pup sways with stride, vertical velocity and switching, so the camera stays steady.
 
-The Forward+ renderer uses [print.gdshader](resources/shaders/print.gdshader) for tonal bands, depth contours and normal creases, [peppermint.gdshader](resources/shaders/peppermint.gdshader) for tiled stone and patterned planets, and [event_horizon.gdshader](resources/shaders/event_horizon.gdshader) for the final collapse. Keep FXAA enabled for gameplay. The multisampled depth and normal buffers produced missing outlines on the tested software Vulkan renderer.
+The Forward+ renderer uses [print.gdshader](resources/shaders/print.gdshader) for the Plush Toy palette, music pulse and damage feedback, [peppermint.gdshader](resources/shaders/peppermint.gdshader) for tiled stone and patterned planets, and [event_horizon.gdshader](resources/shaders/event_horizon.gdshader) for the final collapse. Keep FXAA enabled for gameplay.
 
 Editable models live in [assets/campaign/source](assets/campaign/source). To rebuild with [Sculta](https://github.com/wrong-nebula/sculta) 0.4.6, run the following from the repository root with its CLI on PATH. Replace `pincher` with `jellybug` or `paw` as needed.
 
@@ -522,6 +557,7 @@ initial_w = 0.0
 
 | Date | Version | Changes |
 |------|---------|---------|
+| 2026-12-14 | Plush Toy | Beach, breakable scenery, five tracks, mix-driven wind and cartoon impacts |
 | 2026-12-14 | Arcade | Two new games, Velvet, shop scaling, six items, movement tuning and art lab |
 | 2026-12-13 | Campaign | Burrow, Sphere Soup, King Click, ink shading and responsive movement |
 | 2025-12-05 | 0.1.0 | Initial 4D engine port from Engine4D |
@@ -703,4 +739,4 @@ All values adjustable in Inspector under **Movement Feel**:
 
 ---
 
-*Last updated: 2026-09-29*
+*Last updated 2026-12-14*

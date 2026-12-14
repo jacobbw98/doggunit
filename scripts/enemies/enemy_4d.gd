@@ -394,6 +394,10 @@ func _process(delta: float) -> void:
 		return
 	_visual_clock += delta * (1.0 + minf(velocity.length() * 0.09, 1.2))
 	if _dolphin_model:
+		if hit_frame > 0.:
+			hit_frame = maxf(0.,hit_frame-delta)
+			var squish := .26 if hit_frame > .1 else (-.1 if hit_frame > 0. else 0.)
+			_dolphin_model.scale = Vector3(1.+squish,1.-squish,1.+squish)*(_body_height/1.5)
 		_dolphin_model.position.y = sin(_visual_clock * 3.2) * 0.085
 		_gun_root.position.y = (_slice_offsets[_gun_root].y + _dolphin_model.position.y) * _slice_scale
 	for fin in _animated_fins:
@@ -1192,6 +1196,9 @@ func _on_4d_position_changed(new_pos: Vector4D) -> void:
 	position_4d = new_pos
 	global_position = new_pos.to_vector3()
 
+const ToyHit = preload("res://scripts/effects/toy_hit.gd")
+var hit_frame := 0.
+
 func take_damage(amount: int, damage_type: GunTypes.Type) -> void:
 	if _dead:
 		return
@@ -1199,6 +1206,9 @@ func take_damage(amount: int, damage_type: GunTypes.Type) -> void:
 	var final_damage: int = int(amount * effectiveness)
 
 	current_health -= final_damage
+	hit_frame = .19
+	ToyHit.wince(_dolphin_model)
+	ToyHit.burst(self,global_position+global_basis.y*_body_height*.55,Color("ffe054"),current_health <= 0)
 	current_health = max(current_health, 0)
 
 	damaged.emit(current_health, max_health)

@@ -90,6 +90,9 @@ func detonate() -> void:
 	if detonated or not is_instance_valid(room):
 		return
 	detonated = true
+	for prop in get_tree().get_nodes_in_group("cover"):
+		if prop.get_parent() == room and global_position.distance_to(prop.global_position) <= BLAST_RADIUS:
+			prop.take_damage(BLAST_DAMAGE)
 	for cabinet in get_tree().get_nodes_in_group("casino_cabinets"):
 		if cabinet.room == room and global_position.distance_to(cabinet.global_position) <= BLAST_RADIUS:
 			cabinet.take_damage(BLAST_DAMAGE)

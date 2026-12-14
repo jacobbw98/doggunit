@@ -623,6 +623,10 @@ func take_damage(amount: int, damage_type: GunTypes.Type = GunTypes.Type.EXPLOSI
 	var manager := get_tree().get_first_node_in_group("run_manager")
 	if manager and manager.has_method("adjust_hit") and manager.player == self:
 		amount = manager.adjust_hit(amount)
+	var sound := get_tree().get_first_node_in_group("soundscape")
+	if sound and amount > 0:
+		sound.hurt = .82
+		sound.impact(1)
 	current_health -= amount
 	current_health = max(current_health, 0)
 	

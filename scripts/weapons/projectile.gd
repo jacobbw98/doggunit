@@ -458,6 +458,14 @@ func _resolve_collision(body: Node3D, normal: Vector3) -> void:
 				body.register_freezing_hit()
 			elif body.has_method("freeze") and randf() < 0.01:
 				body.freeze(FREEZE_DURATION)
+		if body.is_in_group("cover"):
+			_impact_handled = true
+			# Resolve splash with the shield still present, even on its final hit.
+			if damage_type == GunTypes.Type.EXPLOSIVE:
+				_explode()
+			body.take_damage(int(damage),damage_type,global_position)
+			queue_free()
+			return
 		body.take_damage(int(damage), damage_type)
 	match damage_type:
 		GunTypes.Type.EXPLOSIVE:
@@ -565,7 +573,11 @@ func _get_nearby_targets(radius: float) -> Array[Node]:
 			target_w = target.position_4d.w
 		
 		if abs(position_4d.w - target_w) <= PROJECTILE_W_RADIUS:
-			result.append(target)
+			# Start just outside the hit surface so splash cannot leak through cover.
+			var start := global_position-direction*.06
+			var ray := PhysicsRayQueryParameters3D.create(start,target.global_position,16)
+			if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				result.append(target)
 	
 	return result
 

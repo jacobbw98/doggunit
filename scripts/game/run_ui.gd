@@ -129,6 +129,7 @@ func _ready() -> void:
 	center.add_child(content)
 	overlay.hide()
 	run.pickup_message.connect(_show_pickup_notice)
+	run.floor_changed.connect(func(_floor): notice_remaining = 0.)
 	run.floor_completed.connect(_show_floor_complete)
 	run.wager_requested.connect(_show_wager)
 	GameManager.run_ended.connect(_show_end)

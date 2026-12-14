@@ -24,6 +24,7 @@ const LAYOUT_NAMES := ["Branching trails", "Long expedition", "Broad woodland"]
 var rooms: Array = []
 var room_graph: Dictionary = {}
 var player: Node = null
+var beach := false
 var level_depth: int = 1
 var layout_style: int = 0
 var current_lit_room_id: int = -1
@@ -407,6 +408,7 @@ func _create_room(id: int, type: int, pos: Vector4D) -> Node:
 	room.size_multiplier = room_graph[id]["size_mult"]
 	room.room_color = ROOM_COLORS[type]
 	room.glow_color = ROOM_COLORS[type]
+	room.beach = beach
 	room.biome = room_graph[id]["biome"]
 	room.graph_visible = id == 0
 	room.position_4d = pos.to_vector4()

@@ -6,6 +6,7 @@ $logDirectory = Join-Path ([System.IO.Path]::GetTempPath()) 'doggunit-checks'
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
 $suites = @(
     'test_world_generation',
+    'plush_regression',
     'campaign_regression',
     'arcade_regression',
     'dog_visual_regression',

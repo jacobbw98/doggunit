@@ -1,0 +1,8 @@
+units("m")
+branch0 = cyl(0.43,1.6,segs=7,z0=0) | move(-0.68,0,0) | flat() | mat("rose",color=(1.0, 0.361, 0.408),roughness=0.96)
+tip0 = sphere(1,segs=8,rings=4) | scale(0.45, 0.46, 0.48) | rot(0,0,0) | move(-0.68, 0, 1.6) | flat() | mat("berry",color=(0.922, 0.325, 0.616),roughness=0.96)
+branch1 = cyl(0.43,2.22,segs=7,z0=0) | move(0.0,0,0) | flat() | mat("rose",color=(1.0, 0.361, 0.408),roughness=0.96)
+tip1 = sphere(1,segs=8,rings=4) | scale(0.45, 0.46, 0.48) | rot(0,0,0) | move(0.0, 0, 2.22) | flat() | mat("berry",color=(0.922, 0.325, 0.616),roughness=0.96)
+branch2 = cyl(0.43,1.16,segs=7,z0=0) | move(0.68,0,0) | flat() | mat("rose",color=(1.0, 0.361, 0.408),roughness=0.96)
+tip2 = sphere(1,segs=8,rings=4) | scale(0.45, 0.46, 0.48) | rot(0,0,0) | move(0.68, 0, 1.16) | flat() | mat("berry",color=(0.922, 0.325, 0.616),roughness=0.96)
+arm = box(1.4,0.46,0.4,z0=-0.2) | rot(0,0,0) | move(0, 0, 0.62) | flat() | mat("rose",color=(1.0, 0.361, 0.408),roughness=0.96)

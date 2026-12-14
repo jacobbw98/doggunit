@@ -7,18 +7,20 @@
 [ext_resource type="Script" path="res://scripts/game/run_manager.gd" id="5_run"]
 [ext_resource type="Script" path="res://scripts/game/run_ui.gd" id="6_ui"]
 
+[ext_resource type="Script" path="res://scripts/game/soundscape.gd" id="7_music"]
+
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 1
 background_color = Color(0.01, 0.01, 0.03, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.68, 0.72, 0.78, 1)
-ambient_light_energy = 0.54
+ambient_light_color = Color(0.803, 0.895, 0.995, 1)
+ambient_light_energy = 0.63
 ssao_enabled = true
 ssao_radius = 1.25
 ssao_intensity = 2.4
 ssao_light_affect = 0.55
 glow_enabled = true
-glow_intensity = 0.9
+glow_intensity = 0.36
 glow_bloom = 0.06
 glow_blend_mode = 0
 
@@ -29,7 +31,8 @@ environment = SubResource("Environment_1")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 0, 50, 0)
-light_color = Color(0.7, 0.75, 0.9, 1)
+light_color = Color(1, 0.945, 0.851, 1)
+light_energy = 1.68
 shadow_enabled = true
 
 [node name="Slicer4D" type="Node" parent="."]
@@ -49,3 +52,6 @@ script = ExtResource("5_run")
 
 [node name="RunUI" type="CanvasLayer" parent="."]
 script = ExtResource("6_ui")
+
+[node name="Soundscape" type="Node" parent="."]
+script = ExtResource("7_music")

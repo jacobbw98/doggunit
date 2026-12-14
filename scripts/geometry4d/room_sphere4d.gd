@@ -15,6 +15,7 @@ var room_id: int = 0
 
 ## The generator keeps unrelated, potentially overlapping W layers hidden.
 var graph_visible: bool = true
+var beach := false
 var biome: int = 0
 
 ## Connected portal doors
@@ -91,6 +92,7 @@ func _create_mesh() -> void:
 	if shader:
 		var shader_mat := ShaderMaterial.new()
 		shader_mat.shader = shader
+		shader_mat.set_shader_parameter("beach", beach)
 		shader_mat.set_shader_parameter("casino",room_type == RoomTypes.Type.GAMBLING)
 		
 		# Set base properties - white albedo to not tint texture

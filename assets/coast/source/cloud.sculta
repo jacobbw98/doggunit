@@ -1,0 +1,4 @@
+units("m")
+cloud0 = sphere(1,segs=8,rings=4) | scale(1.12, 0.89, 0.74) | rot(0,0,0) | move(-0.94, 0, 0.74) | flat() | mat("cream",color=(1.0, 0.949, 0.824),roughness=0.96)
+cloud1 = sphere(1,segs=8,rings=4) | scale(1.12, 0.89, 1.12) | rot(0,0,0) | move(0.0, 0, 1) | flat() | mat("cream",color=(1.0, 0.949, 0.824),roughness=0.96)
+cloud2 = sphere(1,segs=8,rings=4) | scale(1.12, 0.89, 0.74) | rot(0,0,0) | move(0.94, 0, 0.74) | flat() | mat("cream",color=(1.0, 0.949, 0.824),roughness=0.96)

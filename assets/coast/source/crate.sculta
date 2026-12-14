@@ -1,0 +1,6 @@
+units("m")
+crate = box(2,2,2,z0=-1.0) | rot(0,0,0) | move(0, 0, 1) | flat() | mat("wood",color=(0.741, 0.392, 0.251),roughness=0.96)
+frame0 = box(2.12,2.12,0.24,z0=-0.12) | rot(0,0,0) | move(0, 0, 0.15) | flat() | mat("gold",color=(0.918, 0.612, 0.345),roughness=0.96)
+brace0 = box(0.24,2.1,2.34,z0=-1.17) | rot(0,-45,0) | move(0, 0, 1) | flat() | mat("sun",color=(1.0, 0.733, 0.224),roughness=0.96)
+frame1 = box(2.12,2.12,0.24,z0=-0.12) | rot(0,0,0) | move(0, 0, 1.8499999999999999) | flat() | mat("gold",color=(0.918, 0.612, 0.345),roughness=0.96)
+brace1 = box(0.24,2.1,2.34,z0=-1.17) | rot(0,45,0) | move(0, 0, 1) | flat() | mat("sun",color=(1.0, 0.733, 0.224),roughness=0.96)

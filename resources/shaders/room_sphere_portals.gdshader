@@ -9,6 +9,7 @@ uniform float emission_strength : hint_range(0.0, 2.0) = 0.15;
 uniform float stone_coverage : hint_range(0.0, 1.0) = 0.34;
 
 // Portal hole data - up to 8 portals per room
+uniform bool beach = false;
 uniform bool casino = false;
 uniform int portal_count = 0;
 uniform vec3 portal_positions[8]; // Positions in LOCAL space
@@ -79,6 +80,20 @@ void fragment() {
 		ALBEDO = mix(velvet,vec3(.44,.11,.28),1.-smoothstep(.008,.023,abs(diamond-.42)));
 		EMISSION = vec3(.68,.22,.06)*(1.-smoothstep(.045,.07,diamond));
 		ROUGHNESS = .82;
+	} else if (beach) {
+		// Continuous across the seam and poles of the inverted sphere.
+		float dune = moss_noise(p*.36);
+		float grain = mix(moss_noise(p*9.),.5,smoothstep(.035,.14,pixel_size));
+		float edge = p.x*.19+p.z*.10+.62*sin(p.z*.42)+dune*.65;
+		float tide = sin(edge+.065*sin(TIME*1.7))+.13*(grain-.5);
+		float ripple = sin(edge*9.+dune*4.);
+		vec3 sand = mix(vec3(.65,.31,.095),vec3(.98,.68,.34),.66*dune+.34*grain);
+		sand += .045*ripple + .12*smoothstep(.8,.94,grain);
+		vec3 surf = mix(vec3(.03,.52,.62),vec3(.28,.91,.84),smoothstep(-1.,-.55,tide));
+		vec3 shore = mix(surf,sand,smoothstep(-.66,-.59,tide));
+		ALBEDO = .69*mix(shore,vec3(.97,1.,.91),1.-smoothstep(.033,.09,abs(tide+.64)));
+		EMISSION = ALBEDO*.14;
+		ROUGHNESS = .9;
 	} else {
 	// Seamless object-space moss with fine detail filtered out below pixel scale.
 	float cushions = moss_noise(p * 0.62);

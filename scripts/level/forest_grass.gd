@@ -95,7 +95,8 @@ func _process(delta: float) -> void:
 	if is_instance_valid(generator):
 		active = active and generator.current_lit_room_id == _room.room_id
 	_material.set_shader_parameter("player_active", active)
-	_material.set_shader_parameter("wind_strength", wind_strength)
+	var sound := get_tree().get_first_node_in_group("soundscape")
+	_material.set_shader_parameter("wind_strength", wind_strength + (.28 * sound.gust if sound else 0.))
 	_material.set_shader_parameter("interaction_radius", interaction_radius)
 	if not active:
 		for i in range(_trail.size()):

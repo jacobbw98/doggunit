@@ -106,6 +106,11 @@ func decorate_room(room: Node, room_type: int, portal_positions: Array) -> void:
 		if d.length_squared() > 0.01:
 			portal_dirs.append(d.normalized())
 	
+	portal_dirs.append(Vector3.DOWN)
+	if room.get("beach"):
+		_decorate_beach(room,room_center,room_radius,portal_dirs)
+		return
+
 	# Maybe place a structure
 	var placed_count: int = 0
 	if structure_models.size() > 0 and _rng.randf() < structure_chance:
@@ -124,6 +129,23 @@ func decorate_room(room: Node, room_type: int, portal_positions: Array) -> void:
 		_place_model(room, _weighted_pick(models_to_use), pos, room_center, room_radius)
 		placed.append(pos)
 	
+	if room_type == ROOM_NORMAL:
+		# Frame the far bank while keeping the portal approaches open.
+		for side in [-1,1]:
+			for i in 3:
+				var radial := Vector3((.33+.28*i)*side,.38*i-.62,-1.).normalized()
+				var bank := room_center+radial*room_radius
+				if portal_dirs.any(func(d): return radial.angle_to(d)*room_radius < 7.):
+					continue
+				if placed.any(func(p): return p.distance_to(bank) < 4.8):
+					continue
+				_place_model(room,model_catalog[i%2],bank,room_center,room_radius)
+				placed.append(bank)
+		for i in 3:
+			var point := _find_surface_point(room_center,room_radius,portal_dirs,placed,24)
+			if point != Vector3.ZERO:
+				coast(room,"crate",point,room_center,3.8)
+				placed.append(point)
 	var grass := Node3D.new()
 	grass.name = "ForestGrass"
 	grass.set_script(load("res://scripts/level/forest_grass.gd"))
@@ -131,6 +153,34 @@ func decorate_room(room: Node, room_type: int, portal_positions: Array) -> void:
 	# Separate seed keeps decoration and gameplay RNG unchanged.
 	grass.populate(room, int(room.room_id) * 7919 + int(_rng.seed))
 	print("[RoomDecorator] %s: %d models placed (type=%d)" % [room.name, placed.size(), room_type])
+
+func _decorate_beach(room: Node3D, center: Vector3, radius: float, avoid: Array) -> void:
+	var placed := []
+	var palette := ["cabana","breakwater","palm","fort","parasol","palm","beacon",
+		"coral","parasol","palm","coral","fort","palm","breakwater","coral","palm"]
+	var heights := [4.9,4.6,6.7,5.4,4.5,6.2,7.8,2.6,4.3,6.3,2.9,5.,6.,4.2,2.4,5.8]
+	for i in palette.size():
+		var point := Vector3.ZERO
+		for attempt in 40:
+			var dir := Vector3(_rng.randf_range(-1,1),_rng.randf_range(-1,1),_rng.randf_range(-1,1)).normalized()
+			if i < 7 and attempt < 18:
+				var yaw: float = [-.62,.68,.33,-1.8,-.22,-.58,.14][i]
+				var arc: float = [.53,.55,.93,.61,.95,1.22,1.46][i]
+				dir = Vector3.DOWN.rotated(Vector3.RIGHT,arc+.023*attempt).rotated(Vector3.UP,yaw+.14*attempt)
+			var candidate := center+dir*radius
+			if avoid.any(func(d): return dir.angle_to(d)*radius < 7.5):
+				continue
+			if placed.any(func(pos): return candidate.distance_to(pos)<6.4):
+				continue
+			point = candidate
+			break
+		if point != Vector3.ZERO:
+			placed.append(point)
+			coast(room,palette[i],point,center,heights[i])
+
+func coast(parent: Node3D, id: String, point: Vector3, toward: Vector3, height: float) -> void:
+	var model := ModelEntry.new("res://assets/coast/"+id+".glb",height,height,1.,[])
+	_place_model(parent,model,point,toward,1.)
 
 func _find_surface_point(center: Vector3, radius: float, portal_dirs: Array, placed: Array, attempts: int) -> Vector3:
 	for _i in range(attempts):
@@ -154,7 +204,7 @@ func _find_surface_point(center: Vector3, radius: float, portal_dirs: Array, pla
 		return pt
 	return Vector3.ZERO
 
-## Simple placement: wrapper Node3D on surface, Y toward center, model as child.
+## Ground the model in a static cover body with local Y toward the room centre.
 func _place_model(room: Node, model: ModelEntry, surface_pos: Vector3, room_center: Vector3, room_radius: float) -> void:
 	var scene: PackedScene = _get_model_scene(model.path)
 	if not scene:
@@ -200,7 +250,7 @@ func _place_model(room: Node, model: ModelEntry, surface_pos: Vector3, room_cent
 	var forward: Vector3 = tangent_forward.rotated(up, angle).normalized()
 	
 	# Wrapper handles position + orientation + scale
-	var wrapper := Node3D.new()
+	var wrapper := preload("res://scripts/level/breakable.gd").new()
 	wrapper.name = "Decor_%d" % (_rng.randi() % 99999)
 	wrapper.set_meta("model_path", model.path)
 	wrapper.position = local_pos
@@ -212,6 +262,7 @@ func _place_model(room: Node, model: ModelEntry, surface_pos: Vector3, room_cent
 	
 	room.add_child(wrapper)
 	wrapper.add_child(normalized)
+	wrapper.build(normalized,aabb.size.y*scale_val)
 
 func _calculate_local_aabb(node: Node, root: Node = null) -> AABB:
 	if root == null:

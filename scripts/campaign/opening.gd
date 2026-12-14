@@ -16,6 +16,7 @@ var slices: Array[MeshInstance3D] = []
 var cleared := {}
 var remaining := 0
 var changing := false
+var props := RoomDecorator.new()
 var world: Node3D
 var message := ""
 var environment: Environment
@@ -23,6 +24,7 @@ var old_sky: Color
 
 func begin(manager: RunManager) -> void:
 	run = manager
+	props.set_seed(GameManager.run_seed)
 	player = run.player
 	rng.seed = GameManager.run_seed
 	environment = run.get_parent().get_node("WorldEnvironment").environment.duplicate()
@@ -95,6 +97,10 @@ func _dungeon() -> void:
 		centers.append(centers.back() + dir * 22)
 	for i in centers.size():
 		var c := centers[i]
+		for sign_x in [-1,1]:
+			var corner := c + Vector3(4.95*sign_x,0.,-4.95)
+			props.coast(world,"crate",corner,corner+Vector3.UP,2.45)
+			world.get_child(-1).set_meta("room_id",i)
 		_box(c+Vector3.DOWN*0.25,Vector3(18,0.5,18),"74668e",true,true)
 		_box(c+Vector3.UP*7.25,Vector3(18,0.5,18),"372959")
 		var light := OmniLight3D.new()
@@ -165,6 +171,15 @@ func _soup() -> void:
 		var shell := SphereShape3D.new()
 		shell.radius = p.radius
 		_solid(p,Vector3.ZERO,shell)
+		for side in [-1,1]:
+			var normal := Vector3(.52*side,1.,-.31).normalized()
+			props.coast(p,"coral",p.position+normal*(p.radius-.15),p.position+normal*(p.radius+1.),3.35)
+			for j in 3:
+				var cloud := preload("res://assets/coast/cloud.glb").instantiate()
+				p.add_child(cloud)
+				cloud.position = Vector3(side*(13+j*5),p.radius+4+j*6,-24+j*20)
+				cloud.scale = Vector3.ONE*(1.6+.5*j)
+				cloud.add_to_group("clouds")
 		if i > 0:
 			var outward := _door(planets[i-1],p,rng.randf_range(.52,.72))
 			var inward := _door(p,planets[i-1],-.53)

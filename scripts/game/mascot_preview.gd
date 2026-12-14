@@ -26,7 +26,7 @@ func _ready() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0, 0, 0, 0)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("ccd2d5")
+	environment.ambient_light_color = Color("aed4fd")
 	environment.ambient_light_energy = 0.42
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment_node.environment = environment
@@ -39,7 +39,7 @@ func _ready() -> void:
 	world.add_child(camera)
 	camera.position = Vector3(1.8, 1.7, -4.4)
 	camera.look_at(Vector3(0, 0.8, -0.1))
-	_add_light(world, Vector3(-3, 4, -5), Color("fff4e6"), 1.55)
+	_add_light(world, Vector3(-3, 4, -5), Color("fff1d9"), 1.68)
 	_add_light(world, Vector3(3, 2, -3), Color("dce6ff"), 0.6)
 	_add_light(world, Vector3(-1, 3, 4), Color("cde5df"), 0.65)
 	var packed: PackedScene = load("res://scenes/mascot/mascot_dog.tscn")

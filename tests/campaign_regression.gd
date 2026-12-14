@@ -138,7 +138,8 @@ func _run() -> void:
 				quit(1)
 				return
 		await create_timer(3.4).timeout
-		check(run.opening == null and run.display_floor() == 3 and not run.loading,"Collapse enters the original forest")
+		check(run.opening == null and run.display_floor() == 3 and not run.loading,"Collapse enters the beach")
+		check(run.generator.get_start_room().beach and scene.get_node("Soundscape").floor_number == 3,"Beach floor and score")
 		check(p.planet == null and p.position_4d.w == 0 and p.weapon_manager.get_current_gun() == pup and run.bones > 0,"Keep inventory and reset gravity and W")
 		scene.free()
 	print("Campaign failures: ",failures)

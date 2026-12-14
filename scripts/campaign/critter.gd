@@ -75,7 +75,8 @@ func spawn(target: CharacterBody3D, world: Node3D, king: bool, index: int) -> vo
 	claws = model.find_children("claw*", "Node3D", true, false)
 	parts = model.find_children("*", "MeshInstance3D", true, false)
 	hit_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hit_material.albedo_color = Color("fff7ad")
+	hit_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hit_material.albedo_color = Color("fff7adab")
 	for x in ([-1,0,1] if planet else [0]):
 		var collider := CollisionShape3D.new()
 		var shape := SphereShape3D.new()
@@ -85,13 +86,20 @@ func spawn(target: CharacterBody3D, world: Node3D, king: bool, index: int) -> vo
 		add_child(collider)
 	position_4d = Vector4D.from_vector3(global_position, player.position_4d.w)
 
+const ToyHit = preload("res://scripts/effects/toy_hit.gd")
+var hit_frame := 0.
+
 func take_damage(amount: int, _type: int = 0) -> void:
 	if _dead:
 		return
 	current_health -= amount
+	hit_frame = .19
+	ToyHit.wince(model)
+	ToyHit.burst(self,global_position+global_basis.y*size,Color("ffe054"),current_health <= 0)
 	flash = 0.085
 	for part in parts:
-		part.material_overlay = hit_material
+		if not String(part.name).begins_with("eye") and not String(part.name).begins_with("iris"):
+			part.material_overlay = hit_material
 	if current_health <= 0:
 		_dead = true
 		defeated.emit()
@@ -129,7 +137,8 @@ func _physics_process(delta: float) -> void:
 	var pace := (2.65 if boss else 3.9 / size) + (boss_phase - 1) * 1.25
 	clock += delta * pace
 	cooldown -= delta
-	var squash := 0.0
+	hit_frame = maxf(0.,hit_frame-delta)
+	var squash := .31 if hit_frame > .10 else (-.12 if hit_frame > 0. else 0.)
 	if dash > 0:
 		dash -= delta
 		if dash <= 0 and boss_phase == 2:

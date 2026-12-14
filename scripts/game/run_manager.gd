@@ -122,6 +122,7 @@ func _generate_floor() -> void:
 	for projectile in get_tree().get_nodes_in_group("projectiles"):
 		projectile.queue_free()
 	player.set_physics_process(false)
+	generator.beach = include_opening and current_floor == 1
 	generator.level_depth = current_floor
 	generator.num_normal_rooms = 3 + current_floor
 	await generator.generate_level(GameManager.run_seed + (current_floor - 1) * 7919)
@@ -220,6 +221,16 @@ func _spawn_encounter(room: Node3D) -> void:
 		enemy.initial_w = room.position_4d.w
 		enemy.set_meta("encounter_room", room.room_id)
 		var outward := (-entry_up).rotated(tangent, 0.65 + i * 0.4)
+		# Sweep around the entry normal to keep spawns out of large scenery.
+		for attempt in 18:
+			var blocked := false
+			for prop in room.get_children():
+				if prop.is_in_group("cover") and prop.position.distance_to(outward*room.radius) < 4.6:
+					blocked = true
+					break
+			if not blocked:
+				break
+			outward = outward.rotated(entry_up,.35)
 		enemy.position = outward * (room.radius - 1.2)
 		var surface_up: Vector3 = -outward
 		var facing: Vector3 = (player.global_position - room.to_global(enemy.position)).slide(surface_up).normalized()

@@ -172,6 +172,9 @@ func _create_mascot_visual() -> bool:
 	return true
 
 func _animate_dog_shot() -> void:
+	var sound := get_tree().get_first_node_in_group("soundscape")
+	if sound:
+		sound.impact(0)
 	if not is_instance_valid(mascot_model) and not is_instance_valid(breed_model):
 		return
 	if is_instance_valid(mascot_model):
