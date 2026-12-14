@@ -99,6 +99,7 @@ func _create_visual() -> void:
 	var gun_mesh := MeshInstance3D.new()
 	gun_mesh.name = "GunMesh"
 	var gun_cyl := CylinderMesh.new()
+	gun_cyl.radial_segments = 8
 	gun_cyl.top_radius = 0.05
 	gun_cyl.bottom_radius = 0.08
 	gun_cyl.height = 0.5
@@ -116,6 +117,8 @@ func _create_visual() -> void:
 	var muzzle := MeshInstance3D.new()
 	muzzle.name = "MuzzleFlash"
 	var muzzle_sphere := SphereMesh.new()
+	muzzle_sphere.radial_segments = 8
+	muzzle_sphere.rings = 4
 	muzzle_sphere.radius = 0.15
 	muzzle_sphere.height = 0.3
 	muzzle.mesh = muzzle_sphere

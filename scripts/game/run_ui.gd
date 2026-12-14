@@ -130,6 +130,7 @@ func _ready() -> void:
 	overlay.hide()
 	run.pickup_message.connect(_show_pickup_notice)
 	run.floor_completed.connect(_show_floor_complete)
+	run.wager_requested.connect(_show_wager)
 	GameManager.run_ended.connect(_show_end)
 
 func _process(delta: float) -> void:
@@ -189,6 +190,8 @@ func _process(delta: float) -> void:
 			pickup_notice.hide()
 	elif not trail.is_empty():
 		hint.text += "\n" + trail
+	if run.include_opening and not run.opening and not run.loading:
+		currency.text += "   •   " + ("EXIT PAID" if run.wagered else "PLAY A CASINO GAME OR RISK THE EXIT")
 	boss_label.text = ""
 	boss_bar.hide()
 	for boss in get_tree().get_nodes_in_group("bosses"):
@@ -214,7 +217,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("use_active"):
-			run.activate_item()
+			var game := _find_interactable(true)
+			if not (is_instance_valid(game) and game.has_method("bank") and game.bank(run)):
+				run.activate_item()
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("use_bomb"):
@@ -223,7 +228,7 @@ func _input(event: InputEvent) -> void:
 			return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if modal == "pause":
+		if modal in ["pause","wager"]:
 			_resume()
 		elif modal.is_empty() and GameManager.current_state == GameManager.GameState.PLAYING:
 			GameManager.pause_game()
@@ -305,6 +310,18 @@ func _hide_modal() -> void:
 	modal = ""
 	overlay.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _show_wager() -> void:
+	_begin_modal("wager","NO CASINO STAMP","Play any paid game for a safe exit, or risk your run on a coin flip.")
+	var back := KennelUI.button("RETURN TO THE FLOOR",_resume)
+	content.add_child(back)
+	back.grab_focus()
+	content.add_child(KennelUI.button("FLIP   /   50% ADVANCE   •   50% GAME OVER",_risk_exit))
+
+func _risk_exit() -> void:
+	if modal == "wager":
+		_hide_modal()
+		run.resolve_exit_bet()
 
 func _show_floor_complete() -> void:
 	_begin_modal("floor", "ALPHA DOWN. TAIL UP.", "Your treats carry forward. The next dimension bites a little harder.")

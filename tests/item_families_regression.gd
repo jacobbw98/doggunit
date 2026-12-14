@@ -38,7 +38,7 @@ func _run() -> void:
 	for item in PetItems.CATALOG:
 		check(counts.has(item.category), "%s has one of three categories" % item.id)
 		counts[item.category] += 1
-	check(counts.values() == [10, 9, 3], "Expanded catalog has ten global, nine pup-specific and three active items")
+	check(counts.values() == [15, 10, 3], "Expanded catalog has fifteen global, ten pup-specific and three active items")
 	check(run.acquire_item(PetItems.find_item("biscuit")), "Global passive is collected")
 	check(is_equal_approx(selected._multiplier("damage"), 1.5) and is_equal_approx(other._multiplier("damage"), 1.5), "Global damage applies to all dogs")
 	run.acquire_item(PetItems.find_item("squeaker"))

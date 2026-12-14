@@ -4,6 +4,10 @@ extends Node
 signal floor_changed(floor_number: int)
 signal item_acquired(item_name: String)
 signal floor_completed()
+signal wager_requested()
+var wagered := false
+var previous_room_id := -1
+var loyalty_stamps := 0
 signal status_changed()
 signal pickup_message(text: String)
 
@@ -54,6 +58,7 @@ func start_new_run() -> void:
 	_rng.seed = GameManager.run_seed
 	current_floor = 1
 	run_modifiers.clear()
+	loyalty_stamps = 0
 	bones = 0
 	bombs = 0
 	keys = 1
@@ -106,6 +111,8 @@ func _give_starting_pups() -> void:
 func _generate_floor() -> void:
 	_end_walkies()
 	loading = true
+	wagered = false
+	previous_room_id = -1
 	floor_won = false
 	_floor_completion_announced = false
 	_counted_deaths.clear()
@@ -170,6 +177,7 @@ func _sync_encounters(delta: float = 0.0) -> void:
 func _on_room_entered(room: Node) -> void:
 	if loading or not is_instance_valid(room):
 		return
+	previous_room_id = current_room_id
 	current_room_id = room.room_id
 	_sync_encounters()
 	_sync_combat_locks()
@@ -273,6 +281,8 @@ func _clear_room(room_id: int) -> void:
 	room_states[room_id].cleared = true
 	if room_states[room_id].get("combat_started", false):
 		recharge_active_from_room()
+		if not room_states[room_id].get("hurt",false):
+			player.heal(12 * get_item_count("nap_mat"))
 		# A key earned on every second combat clear keeps special rooms available
 		# without making their locks mandatory on the route to the boss.
 		var combat_clears := 0
@@ -342,6 +352,20 @@ func _get_enemy_room_id(enemy: Node3D) -> int:
 			best_id = room.room_id
 	return best_id
 
+func mark_wager() -> void:
+	if not wagered:
+		wagered = true
+		pickup_message.emit("Wager paid   /   Safe exit after the alpha")
+
+func adjust_hit(amount: int) -> int:
+	if player.is_sliding:
+		amount = roundi(amount * pow(.75,get_item_count("rain_boot")))
+	var state: Dictionary = room_states.get(current_room_id,{})
+	if amount > 0 and state.get("combat_started",false) and not state.cleared and not state.get("hurt",false):
+		state.hurt = true
+		add_bones(4 * get_item_count("puppy_bank"))
+	return amount
+
 func _finish_floor() -> void:
 	if _floor_completion_announced or not floor_won or GameManager.current_state != GameManager.GameState.PLAYING:
 		return
@@ -352,11 +376,25 @@ func _finish_floor() -> void:
 		GameManager.pause_game()
 		floor_completed.emit()
 
+func resolve_exit_bet() -> void:
+	if not include_opening or wagered or not floor_won or loading or GameManager.current_state != GameManager.GameState.PAUSED:
+		return
+	GameManager.resume_game()
+	if _rng.randi_range(0,1) == 0:
+		GameManager.end_run(false)
+	else:
+		wagered = true
+		_finish_floor()
+
 func request_floor_exit() -> void:
 	if loading or not floor_won:
 		return
 	var room = generator.get_room(current_room_id)
 	if not is_instance_valid(room) or room.room_type != LevelGenerator.ROOM_BOSS or room_enemy_counts.get(current_room_id, 0) > 0:
+		return
+	if include_opening and not wagered:
+		GameManager.pause_game()
+		wager_requested.emit()
 		return
 	_finish_floor()
 
@@ -444,6 +482,8 @@ func get_stat_multiplier(stat_name: String, gun_type: int = -1, gun_id: int = -1
 				flesh_bonus += float(mod.get("stack_increment", 0.1))
 			else:
 				multiplier *= float(mod.get("multiplier", 1.0))
+	if stat_name == "damage":
+		multiplier *= 1.0 + loyalty_stamps * .08
 	multiplier *= 1.0 + flesh_bonus
 	if stat_name != "all":
 		var factor := get_all_stats_factor(gun_id) if gun_id >= 0 else get_player_all_stats_factor()

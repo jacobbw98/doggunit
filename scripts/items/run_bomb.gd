@@ -90,6 +90,9 @@ func detonate() -> void:
 	if detonated or not is_instance_valid(room):
 		return
 	detonated = true
+	for cabinet in get_tree().get_nodes_in_group("casino_cabinets"):
+		if cabinet.room == room and global_position.distance_to(cabinet.global_position) <= BLAST_RADIUS:
+			cabinet.take_damage(BLAST_DAMAGE)
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or not enemy.has_method("take_damage"):
 			continue

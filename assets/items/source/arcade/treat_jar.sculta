@@ -1,0 +1,4 @@
+units("m")
+jar = box(0.87,0.82,1.04,z0=-0.52) | rot(0,0,0) | move(0, 0, 0.52) | flat() | mat("red",color=(0.98, 0.251, 0.314),roughness=0.86)
+lid = box(1,0.93,0.19,z0=-0.095) | rot(0,0,0) | move(0, 0, 1.09) | flat() | mat("gold",color=(1.0, 0.71, 0.196),roughness=0.86)
+badge = icosphere(1,subdiv=0) | scale(0.4, 0.09, 0.39) | rot(0,0,0) | move(0, 0.44, 0.55) | flat() | mat("cream",color=(1.0, 0.941, 0.729),roughness=0.86)

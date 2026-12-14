@@ -394,6 +394,7 @@ func _create_portal_surface() -> void:
 	
 	# Use a circular disc mesh for the portal surface - matches frame inner radius exactly
 	var disc := CylinderMesh.new()
+	disc.radial_segments = 24
 	disc.top_radius = portal_radius  # Match frame inner radius for seamless edge
 	disc.bottom_radius = portal_radius
 	disc.height = 0.02  # Very thin disc

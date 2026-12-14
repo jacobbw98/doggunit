@@ -159,8 +159,8 @@ func _soup() -> void:
 		var globe := SphereMesh.new()
 		globe.radius = p.radius
 		globe.height = 2*p.radius
-		globe.radial_segments = 64
-		globe.rings = 48
+		globe.radial_segments = 40
+		globe.rings = 22
 		_mesh(p,globe,Vector3.ZERO,PALETTE[i],true)
 		var shell := SphereShape3D.new()
 		shell.radius = p.radius
@@ -174,8 +174,8 @@ func _soup() -> void:
 		if absf(pos.z) < 56 and absf(pos.y) < 55:
 			continue
 		var bubble := SphereMesh.new()
-		bubble.radial_segments = 16
-		bubble.rings = 10
+		bubble.radial_segments = 10
+		bubble.rings = 6
 		var slice := _mesh(world,bubble,pos,PALETTE[i%6],true)
 		slice.set_meta("w",rng.randf_range(-12,54))
 		slice.set_meta("r",rng.randf_range(7,25))
@@ -226,9 +226,9 @@ func _enter(id: int) -> void:
 		var pos := centers[id]
 		if stage == 1:
 			var entry := (centers[id-1]-pos).normalized() if id else Vector3.BACK
-			pos += entry.cross(Vector3.UP)*(j-0.5*(remaining-1))*3.7 - entry*rng.randf_range(1,4)
+			pos += entry.cross(Vector3.UP)*(j-0.5*(remaining-1))*3.7 - entry*rng.randf_range(-1,3)
 		else:
-			var normal := Vector3.UP.rotated(Vector3.RIGHT,-.41 if id == 0 else -.18)
+			var normal := Vector3.UP.rotated(Vector3.RIGHT,-.41 if id == 0 else (-.38 if boss else -.18))
 			normal = normal.rotated(Vector3.BACK,(j-.5*(remaining-1))*.24)
 			pos += normal * planets[id].radius
 		foe.global_position = pos
@@ -243,7 +243,7 @@ func _kill() -> void:
 		return
 	GameManager.room_cleared()
 	cleared[index] = true
-	player.heal(8)
+	player.heal(5 if stage == 1 else 7)
 	if index == centers.size()-1:
 		changing = true
 		call_deferred("_transition")

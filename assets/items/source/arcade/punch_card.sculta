@@ -1,0 +1,7 @@
+units("m")
+card = box(1.6,0.14,1,z0=-0.5) | rot(0,0,0) | move(0, 0, 0.5) | flat() | mat("blue",color=(0.224, 0.718, 1.0),roughness=0.86)
+stripe = box(1.55,0.04,0.18,z0=-0.09) | rot(0,0,0) | move(0, 0.09, 0.76) | flat() | mat("coal",color=(0.129, 0.102, 0.216),roughness=0.86)
+stamp0 = icosphere(1,subdiv=0) | scale(0.14, 0.07, 0.14) | rot(0,0,0) | move(-0.54, 0.09, 0.33) | flat() | mat("cream",color=(1.0, 0.941, 0.729),roughness=0.86)
+stamp1 = icosphere(1,subdiv=0) | scale(0.14, 0.07, 0.14) | rot(0,0,0) | move(-0.19000000000000006, 0.09, 0.33) | flat() | mat("cream",color=(1.0, 0.941, 0.729),roughness=0.86)
+stamp2 = icosphere(1,subdiv=0) | scale(0.14, 0.07, 0.14) | rot(0,0,0) | move(0.15999999999999992, 0.09, 0.33) | flat() | mat("cream",color=(1.0, 0.941, 0.729),roughness=0.86)
+stamp3 = icosphere(1,subdiv=0) | scale(0.14, 0.07, 0.14) | rot(0,0,0) | move(0.5099999999999998, 0.09, 0.33) | flat() | mat("gold",color=(1.0, 0.71, 0.196),roughness=0.86)

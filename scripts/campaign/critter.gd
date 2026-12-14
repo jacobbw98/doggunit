@@ -34,12 +34,13 @@ func spawn(target: CharacterBody3D, world: Node3D, king: bool, index: int) -> vo
 	if boss:
 		add_to_group("bosses")
 		display_name = "King Click • The Last Crustacean"
-		max_health = 620
+		max_health = 545
 		size = 2.65
 	elif planet:
-		max_health = 65
+		max_health = 78 if index % 2 else 68
 	else:
 		size = 0.85 if index % 2 == 0 else 1.1
+		max_health = 40 if index % 2 == 0 else 72
 	current_health = max_health
 	clock = index * 1.9
 	cooldown = 1.1 + index * 0.44
@@ -50,6 +51,7 @@ func spawn(target: CharacterBody3D, world: Node3D, king: bool, index: int) -> vo
 	# A small contact shadow keeps the feet readable against the patterned floor.
 	var shadow := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
+	disc.radial_segments = 12
 	disc.height = .01
 	disc.top_radius = size
 	disc.bottom_radius = size
@@ -124,7 +126,7 @@ func _physics_process(delta: float) -> void:
 	if aim.is_zero_approx():
 		aim = -global_basis.z
 	var reach := 1.0 + size * 1.38
-	var pace := 2.5 + (boss_phase - 1) * 1.9
+	var pace := (2.65 if boss else 3.9 / size) + (boss_phase - 1) * 1.25
 	clock += delta * pace
 	cooldown -= delta
 	var squash := 0.0
@@ -135,7 +137,7 @@ func _physics_process(delta: float) -> void:
 		aim = heading.slide(up).normalized()
 		pace = 13.0 + boss_phase * 2.0
 		if not landed and offset.length() < reach:
-			player.take_damage(16 if boss else 6)
+			player.take_damage(13 if boss else 7)
 			landed = true
 	elif windup > 0:
 		windup -= delta
@@ -143,11 +145,11 @@ func _physics_process(delta: float) -> void:
 		aim = heading.slide(up).normalized()
 		squash = 0.24
 		if windup <= 0:
-			dash = 0.52 if boss else 0.31
+			dash = 0.39 if boss else 0.31
 			landed = false
-			cooldown = 2.1 if boss_phase == 1 else 1.3
+			cooldown = 2.1 if boss_phase == 1 else 1.8
 	elif cooldown <= 0 and offset.length() < reach + (7 if boss else 3.5):
-		windup = 0.65 if boss_phase == 1 else 0.41
+		windup = (.8 if boss_phase == 1 else .56) if boss else .48
 		heading = aim
 	elif offset.length() < reach:
 		pace = 0
@@ -194,7 +196,7 @@ func _slam() -> void:
 		var offset := player.global_position - planet.global_position
 		if not hit[0] and absf(normal.angle_to(offset) - angle) * radius < .58 and offset.length() < radius + 1.4:
 			hit[0] = true
-			player.take_damage(9)
+			player.take_damage(7)
 	,.03,.82,1.1)
 	wave.tween_callback(ring.queue_free)
 	tree_exiting.connect(ring.queue_free, CONNECT_ONE_SHOT)

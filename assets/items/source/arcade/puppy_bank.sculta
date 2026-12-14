@@ -1,0 +1,8 @@
+units("m")
+body = icosphere(1,subdiv=0) | scale(0.88, 0.72, 0.66) | rot(0,0,0) | move(0, 0, 0.58) | flat() | mat("pink",color=(0.945, 0.369, 0.71),roughness=0.86)
+ear0 = box(0.32,0.32,0.46,z0=-0.23) | rot(0,-18,0) | move(-0.5, 0.16, 0.98) | flat() | mat("red",color=(0.98, 0.251, 0.314),roughness=0.86)
+eye0 = icosphere(1,subdiv=0) | scale(0.1, 0.08, 0.1) | rot(0,0,0) | move(-0.23, 0.59, 0.66) | flat() | mat("coal",color=(0.129, 0.102, 0.216),roughness=0.86)
+ear1 = box(0.32,0.32,0.46,z0=-0.23) | rot(0,18,0) | move(0.5, 0.16, 0.98) | flat() | mat("red",color=(0.98, 0.251, 0.314),roughness=0.86)
+eye1 = icosphere(1,subdiv=0) | scale(0.1, 0.08, 0.1) | rot(0,0,0) | move(0.23, 0.59, 0.66) | flat() | mat("coal",color=(0.129, 0.102, 0.216),roughness=0.86)
+nose = box(0.32,0.26,0.18,z0=-0.09) | rot(0,0,0) | move(0, 0.67, 0.45) | flat() | mat("coal",color=(0.129, 0.102, 0.216),roughness=0.86)
+coin = box(0.46,0.09,0.48,z0=-0.24) | rot(0,0,0) | move(0, 0, 1.2) | flat() | mat("gold",color=(1.0, 0.71, 0.196),roughness=0.86)

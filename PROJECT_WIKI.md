@@ -19,6 +19,8 @@
 
 ---
 
+[Arcade and shop rules](#velvets-arcade) · [Art lab](#art-lab-and-recording) · [Playtest](#december-playtest) · [Item table](data/items.csv)
+
 ## Five-floor campaign
 
 Press **F5** and start a walk from the menu. Seed **20260929** reproduces a seven-chamber Burrow and six playable planets. Use **WASD** and the mouse to move and look, **Space** to jump, **Ctrl** to slide, **1–3** to switch pups, left click to bark and **R** to reload. **Esc** opens the pause inventory. The mint marker shows your current stop on the opening map. Gold marks the next one.
@@ -27,10 +29,43 @@ Press **F5** and start a walk from the menu. Seed **20260929** reproduces a seve
 | --- | --- | --- |
 | 1 · Burrow | Five to seven flat, tiled chambers connected by short passages. The seed selects turns, length and beetle positions. | Strafe when a Jellybug crouches. Clear each group to open its paw gate. Follow the numbers. The final clear shrinks the player. |
 | 2 · Sphere Soup | Four to six convex worlds amid changing cross-sections of hyperspheres. Gravity points toward the local center. | Clear each shell encounter, then approach the pink ring from the route side. Blue leads back. Follow the bearing in the HUD if the ring is over the horizon. |
-| 2 · King Click | The crowned giant on the last planet has 620 HP. | Dodge sideways during the windup. At half health the king charges faster and sends a ring along the surface. Jump the ring. Defeat the king to collapse the planet and enter the singularity. |
+| 2 · King Click | The crowned giant on the last planet has 545 HP. | Dodge sideways during the windup. At half health the king charges faster and sends a ring along the surface. Jump the ring. Defeat the king to collapse the planet and enter the singularity. |
 | 3–5 · Interior worlds | The original forest run with its three difficulty steps, items, shops, secrets and alpha encounters. Gravity points outward. | Collect drops and use **F** in the cleared alpha room. The third alpha ends the walk after you confirm. |
 
-The opening grants one bone per foe, heals up to eight HP on a clear and refills magazines between stages. The same player, dogs, score, currency and seed continue into the forest. Later item and shop rules apply there. A retry starts a new walk.
+The opening grants one bone per foe, heals five HP per dungeon clear or seven per outer planet and refills magazines between stages. The same player, dogs, score, currency and seed continue into the forest. Later item and shop rules apply there. A retry starts a new walk.
+
+## Velvet’s arcade
+
+Every forest floor has one gambling room. In a campaign walk, **pay for one game per forest floor** to guarantee safe passage after defeating the alpha. A paid play earns the stamp even if you lose. The HUD tracks the stamp. If you skip the arcade, the exit offers a choice between returning to the floor and taking a 50% chance of losing the run. The coin flip costs no bones. It remains available if you run out of money or break every machine. The standalone three-floor development scene omits this exit rule.
+
+Shop prices are the catalog base multiplied by 2 to the power of the displayed floor minus one. For a 15-bone base, the campaign shops cost **60, 120 and 240** on floors 3, 4 and 5. This also applies to shop keys and bombs. Free drops and returned active items stay free.
+
+| Cabinet | Play | Outcome |
+| --- | --- | --- |
+| Bone Jackpot | Press F to spend 3 bones | 49% miss, 30% return 5 or 10 bones, 20% item, 1% exploding 100-bone jackpot |
+| Fetch Fever | Press F to start and F again to stop the yellow marker in green within three seconds | Triple the stake on a hit. A miss or timeout loses the stake |
+| Biscuit Bank | F takes the first risk. Each further F risks the entire pot. E banks it while targeting this cabinet | Each roll has a 2 in 3 chance to double the pot. Four consecutive wins bank 16× automatically. Leaving the room forfeits an open pot |
+
+The two new games cost 5, 10 and 20 bones on forest floors 3, 4 and 5. All cabinets have 80 HP. Direct hits and bomb blasts cause damage. Breaking any cabinet, including by winning the slots jackpot, makes Velvet throw you into an adjacent room. The fox favors your entrance. You keep the payout and can return to use surviving machines. The ruined cabinet remains broken until the next floor.
+
+## Art lab and recording
+
+Use **F6** on any of the twenty [art lab scenes](scenes/art_lab) to compare the same models and camera under different colors, lighting, outlines, patterns and shading. The parameters live in [proof.gd](scenes/art_lab/proof.gd). These scenes are separate from the live campaign. The [sound checklist](SOUND_EFFECTS.md) groups recording requests by session and trigger.
+
+Sculta edits reduced the summed triangle count of GLB mesh definitions under `assets` and `resources/Models` from 82,958 to 48,780, including the new arcade and item assets. This count excludes source backups, runtime instances and procedural geometry. Mesh simplification was applied to individual closed components, retaining material slots and scene nodes. Reimport after editing the Sculta sources in `assets/items/source/arcade` or `assets/campaign/source`. The original Blender authoring files predate this simplification.
+
+## December playtest
+
+The opening was exercised through ordinary input events at 60 physics ticks per second in Godot 4.8. The driver reads world positions to aim and navigate. It uses the starter pup, normal ammo, movement, jumping, reloads and damage. There is no invulnerability, enemy deletion, direct damage or repositioning. This is a repeatable control test with assisted aim, not a human difficulty estimate. Layout seeds do not fix every critical hit or spread roll.
+
+| Seed | Play style | Time to forest | Damage taken | HP at transition |
+| --- | --- | ---: | ---: | ---: |
+| 31 | Strafe and jump | 57.3 s | 33 | 74 |
+| 73921 | Strafe and jump | 55.0 s | 26 | 81 |
+| 20260929 | Strafe and jump | 65.1 s | 26 | 81 |
+| 20260929 | No dodging | 63.4 s | 73 | 41 |
+
+The changes give large beetles more staying power, move crabs into range sooner and give the king a longer tell and shorter charge. Reversing direction brakes faster, releasing a slide sheds residual speed sooner and air steering is stronger. Outdoor rings accept approaches from either side. The separate scripted campaign and arcade regression suites set up specific states for coverage.
 
 ### How the stages fit together
 
@@ -157,7 +192,7 @@ See [REVIEW_BUILD.md](REVIEW_BUILD.md) for controls, scope, verification, and su
 
 Combat locks seal paired doors while live enemies remain; locked doors retain their glow and unlocked doorway surfaces are completely transparent. Looking at a doorway highlights its already-explored destination yellow on the minimap; unvisited rooms stay hidden.
 
-**Mappo** is the mascot and default explosive starter. The same chunky low-poly 3D model appears in the title-screen portrait and first-person loadout, based on Jacob's dog photos. The Katamari-inspired Blender MCP revision has a longer torso and pyramid muzzle with a wider base, a nearly cubic head, much larger upright ears with sharp tips and a shorter, mostly uniform tail with a pointed tip. His amber-brown eyes sit slightly higher; the side overbite exposes four front incisors with the mouth closed while covering the canines until it opens. Three straight black whiskers extend from each side of his black muzzle. He has a black coat, tiny pale toe details and tapered legs with angled hind hocks, a dark-patched pink tongue, and a mint collar with blue heart tag. `assets/mascot/mappo.glb` has 2,130 triangles across a static body mesh and a separate lower jaw. Embedded `Mappo_Shoot` animation opens and closes the hinged jaw over 0.32 seconds in Godot; the tongue and lower teeth follow it. `GeneratedMascot.bark()` restarts the clip on every successful `Gun.fire()` call, including when idle breathing is disabled for the held weapon. Editable Blender source, authoring script, renders, and previous GLB backup are in `assets/mascot/source/` (excluded from Godot imports). Reusable scene: `scenes/mascot/mascot_dog.tscn`; normalization, matte materials, idle breathing, and shot playback: `scripts/mascot/generated_mascot.gd`. Animation uses node transforms without a skeletal rig. Provenance and reference history: `assets/mascot/source/generation.json`. The other starter pups retain their own visuals.
+**Mappo** is the mascot and default explosive starter. The same chunky low-poly 3D model appears in the title-screen portrait and first-person loadout, based on Jacob's dog photos. The Katamari-inspired Blender MCP revision has a longer torso and pyramid muzzle with a wider base, a nearly cubic head, much larger upright ears with sharp tips and a shorter, mostly uniform tail with a pointed tip. His amber-brown eyes sit slightly higher; the side overbite exposes four front incisors with the mouth closed while covering the canines until it opens. Three straight black whiskers extend from each side of his black muzzle. He has a black coat, tiny pale toe details and tapered legs with angled hind hocks, a dark-patched pink tongue, and a mint collar with blue heart tag. `assets/mascot/mappo.glb` has 1,574 triangles across a static body mesh and a separate lower jaw. Embedded `Mappo_Shoot` animation opens and closes the hinged jaw over 0.32 seconds in Godot; the tongue and lower teeth follow it. `GeneratedMascot.bark()` restarts the clip on every successful `Gun.fire()` call, including when idle breathing is disabled for the held weapon. Editable Blender source, authoring script, renders, and previous GLB backup are in `assets/mascot/source/` (excluded from Godot imports). Reusable scene: `scenes/mascot/mascot_dog.tscn`; normalization, matte materials, idle breathing, and shot playback: `scripts/mascot/generated_mascot.gd`. Animation uses node transforms without a skeletal rig. Provenance and reference history: `assets/mascot/source/generation.json`. The other starter pups retain their own visuals.
 
 ---
 ### Items and economy
@@ -218,10 +253,10 @@ All 17 suites in `tests/run_checks.ps1` pass, covering item ownership, active sw
 | **Crouch Momentum** | 0 deceleration while crouching enables infinite bhop speed building |
 | **W-Coord Room Collision** | Player only interacts with rooms at matching W-coordinate |
 | **Room Decorations** | Preserved GLB transforms, grounded pivots, inward orientation and seeded room theming |
-| **Item Families** | Five global passives, five passives bound to a selected dog instance, three active items in one swappable slot |
+| **Item Families** | Fifteen global passives, ten passives bound to a selected dog instance, three active items in one swappable slot |
 | **World Rewards** | Pedestal pickups during play, two linked choices in item rooms, 23 native low-poly item/economy models |
 | **Bone Economy** | Enemy bursts and attraction, four aesthetic bone shapes, white/silver/gold denominations, difficulty-scaled drops |
-| **Shop & Gambling** | Mildred's 1–3-stock shops at 15 bones; 3-bone slot spins with a 1% exploding 100-bone jackpot |
+| **Shop & Gambling** | Exponential shop prices, three cabinets, Velvet the bouncer and an exit wager |
 | **Consumables** | Timed bombs and stored keys; currency, active readiness, and item ownership in HUD/pause inventory |
 
 ### 📋 Future Objectives
@@ -487,6 +522,7 @@ initial_w = 0.0
 
 | Date | Version | Changes |
 |------|---------|---------|
+| 2026-12-14 | Arcade | Two new games, Velvet, shop scaling, six items, movement tuning and art lab |
 | 2026-12-13 | Campaign | Burrow, Sphere Soup, King Click, ink shading and responsive movement |
 | 2025-12-05 | 0.1.0 | Initial 4D engine port from Engine4D |
 | 2025-12-05 | 0.1.1 | Added smooth scrolling, spawn commands, dynamic W limits |

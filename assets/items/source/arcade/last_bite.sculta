@@ -1,0 +1,5 @@
+units("m")
+wrapper = box(0.78,0.45,0.7,z0=-0.35) | rot(0,0,0) | move(0, 0, 0.35) | flat() | mat("grape",color=(0.584, 0.325, 0.898),roughness=0.86)
+twist0 = box(0.38,0.32,0.46,z0=-0.23) | rot(0,45,0) | move(-0.54, 0, 0.35) | flat() | mat("gold",color=(1.0, 0.71, 0.196),roughness=0.86)
+twist1 = box(0.38,0.32,0.46,z0=-0.23) | rot(0,45,0) | move(0.54, 0, 0.35) | flat() | mat("gold",color=(1.0, 0.71, 0.196),roughness=0.86)
+band = box(0.25,0.49,0.74,z0=-0.37) | rot(0,0,0) | move(0, 0, 0.35) | flat() | mat("cream",color=(1.0, 0.941, 0.729),roughness=0.86)

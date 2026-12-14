@@ -1,5 +1,5 @@
 class_name SlotMachine
-extends Node3D
+extends "res://scripts/items/cabinet.gd"
 
 const SPIN_COST: int = 3
 const SPIN_SECONDS: float = 1.2
@@ -10,28 +10,16 @@ const DISPLAY_SCALE: float = MODEL_HEIGHT / 2.1
 const REEL_CENTER := Vector3(-0.0773, 0.934, -0.34) * (MODEL_HEIGHT / 1.6)
 const REEL_SPACING := 0.1924 * (MODEL_HEIGHT / 1.6)
 enum Outcome { JACKPOT, ITEM, BONES, NOTHING }
-var run: Node
-var room: Node3D
-var room_id: int = -1
-var broken: bool = false
 var spinning: bool = false
 var spin_remaining: float = 0.0
 var pending_roll: int = -1
 var last_outcome: int = -1
-var _model: Node3D
-var _label: Label3D
 var _reels: Array[Label3D] = []
 var _time: float = 0.0
 var _item_rewards: int = 0
 
-func configure(run_owner: Node, owning_room: Node3D) -> void:
-	run = run_owner
-	room = owning_room
-	room_id = int(room.get("room_id"))
-	set_meta("room_id", room_id)
-
 func _ready() -> void:
-	add_to_group("item_interactables")
+	super._ready()
 	add_to_group("slot_machines")
 	name = "BoneSlotMachine"
 	_model = RoomEconomy.make_model("slot_machine", MODEL_HEIGHT, true)
@@ -76,11 +64,11 @@ func get_interaction_text(actor_run: Node) -> String:
 	return "Spin · 3 bones" + (" (not enough bones)" if int(actor_run.get("bones")) < SPIN_COST else "")
 
 func interact(actor_run: Node) -> bool:
-	if broken or spinning or not RoomEconomy.can_interact(actor_run, room, self):
+	if actor_run != run or broken or spinning or not RoomEconomy.can_interact(actor_run, room, self):
 		return false
 	# Lock before charging. Another input during the spin cannot charge twice.
 	spinning = true
-	if not actor_run.spend_bones(SPIN_COST):
+	if not bet(SPIN_COST):
 		spinning = false
 		return false
 	pending_roll = RoomEconomy._rng(actor_run).randi_range(0, 99)
@@ -89,7 +77,9 @@ func interact(actor_run: Node) -> bool:
 	return true
 
 func _process(delta: float) -> void:
-	visible = RoomEconomy.room_visible(run, room)
+	super._process(delta)
+	if broken:
+		return
 	_time += delta
 	if spinning:
 		spin_remaining = maxf(0.0, spin_remaining - delta)
@@ -106,12 +96,12 @@ func resolve_spin() -> void:
 	pending_roll = -1
 	match last_outcome:
 		Outcome.JACKPOT:
-			broken = true
-			run.add_bones(100)
+			wreck()
+			run.add_bones(100 + bonus())
 			_model.visible = false
 			for reel in _reels:
 				reel.visible = false
-			_label.text = "JACKPOT! +100 BONES\nMachine destroyed"
+			_label.text = "JACKPOT! +%d BONES\nMachine destroyed" % (100 + bonus())
 			_explode()
 		Outcome.ITEM:
 			var rewards := RoomEconomy.spawn_reward(run, room, 1, false)
@@ -128,6 +118,7 @@ func resolve_spin() -> void:
 			_set_reels("★")
 		Outcome.BONES:
 			var payout := 5 if RoomEconomy._rng(run).randi_range(0, 1) == 0 else 10
+			payout += bonus()
 			RoomEconomy.spawn_bones(run, room, global_position + global_basis.y * DISPLAY_SCALE, payout)
 			_label.text = "%d BONES!\n3 bones per spin" % payout
 			_set_reels("B")
@@ -138,6 +129,12 @@ func resolve_spin() -> void:
 func _set_reels(symbol: String) -> void:
 	for reel in _reels:
 		reel.text = symbol
+
+func wreck() -> void:
+	spinning = false
+	for reel in _reels:
+		reel.hide()
+	super.wreck()
 
 func _explode() -> void:
 	var flash := MeshInstance3D.new()

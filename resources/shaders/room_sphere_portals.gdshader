@@ -9,6 +9,7 @@ uniform float emission_strength : hint_range(0.0, 2.0) = 0.15;
 uniform float stone_coverage : hint_range(0.0, 1.0) = 0.34;
 
 // Portal hole data - up to 8 portals per room
+uniform bool casino = false;
 uniform int portal_count = 0;
 uniform vec3 portal_positions[8]; // Positions in LOCAL space
 uniform float portal_radii[8];    // Radius of each portal hole
@@ -69,6 +70,16 @@ void fragment() {
 		}
 	}
 
+	if (casino) {
+		vec2 tile = UV * vec2(48.,24.);
+		vec2 d = abs(fract(tile) - .5);
+		float check = mod(floor(tile.x)+floor(tile.y),2.);
+		float diamond = d.x+d.y;
+		vec3 velvet = mix(vec3(.067,.024,.14),vec3(.115,.042,.19),check);
+		ALBEDO = mix(velvet,vec3(.44,.11,.28),1.-smoothstep(.008,.023,abs(diamond-.42)));
+		EMISSION = vec3(.68,.22,.06)*(1.-smoothstep(.045,.07,diamond));
+		ROUGHNESS = .82;
+	} else {
 	// Seamless object-space moss with fine detail filtered out below pixel scale.
 	float cushions = moss_noise(p * 0.62);
 	float broad = moss_noise(p * 0.19 + vec3(8.0));
@@ -87,4 +98,5 @@ void fragment() {
 	ALBEDO = forest * albedo_color.rgb;
 	ROUGHNESS = 0.94;
 	EMISSION = ALBEDO * 0.035 + emission_color.rgb * emission_strength * 0.15;
+	}
 }

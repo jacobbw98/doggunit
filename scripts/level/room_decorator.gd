@@ -70,6 +70,8 @@ func _get_model_scene(path: String) -> PackedScene:
 	return resource
 
 func decorate_room(room: Node, room_type: int, portal_positions: Array) -> void:
+	if room_type == ROOM_GAMBLING:
+		return
 	var room_radius: float = room.radius if room.get("radius") else 20.0
 	var room_center: Vector3 = room.global_position
 	

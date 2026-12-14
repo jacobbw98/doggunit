@@ -86,11 +86,14 @@ func interact(actor_run: Node) -> bool:
 		if not old_active.is_empty():
 			old_active["remaining_cooldown_rooms"] = int(actor_run.get("active_cooldown_rooms")) if actor_run.get("active_cooldown_rooms") != null else 0
 			old_active["remaining_cooldown"] = float(actor_run.get("active_cooldown")) if actor_run.get("active_cooldown") != null else 0.0
+	var owned_cards: int = actor_run.get_item_count("punch_card") if actor_run.get("loyalty_stamps") != null else 0
 	if not actor_run.acquire_item(item):
 		if price > 0:
 			actor_run.add_bones(price)
 		_busy = false
 		return false
+	if price > 0 and actor_run.get("loyalty_stamps") != null:
+		actor_run.loyalty_stamps += owned_cards
 	# Disable linked options immediately, before deferred deletion can accept input.
 	if not choice_token.is_empty():
 		for sibling in get_tree().get_nodes_in_group("item_pedestals"):

@@ -2,7 +2,7 @@
 
 Edit the CSV files in Excel, a spreadsheet editor, or a text editor:
 
-- `items.csv`: 22 passive and active items.
+- `items.csv`: 28 items across 15 global passives, 10 single-pup passives and 3 actives.
 - `consumables.csv`: bombs and keys.
 - `dogs_guns.csv`: the three starter dogs and 20 collectible breed guns with their weapon stats.
 
@@ -42,6 +42,21 @@ Weapon damage is base damage per projectile at Ok rarity, before critical hits, 
 
 The 20 collectible breeds each roll their type once when an enemy spawns: 25% Explosive, 25% Implosive, 25% Freezing, and 25% Accelerating, independently of breed. Breed controls appearance and base stats; type controls the existing projectile effects and matchups. Each defeated dolphin has a 5% chance of dropping the dog it carried. The drop preserves that breed, type, and player weapon stats; enemy attack damage is tuned separately. This chance is editable on RunManager (`gun_drop_chance`). Look at a dropped dog and press F to collect it. With three dogs already held, the selected dog swaps onto the same pickup; its ammo and dog-specific item bindings stay with it. Pickups belong to their room and W layer, and disappear when leaving the floor.
 
-Categories are `starter_weapon`, `global_passive`, `dog_inclusive`, `active`, and `consumable`. Dog-inclusive items bind to the individual pup selected when collected. Passive copies stack; active items occupy one slot and share its cooldown. Bombs and keys use counters. Shop prices come from `shop_price_bones`. Common items have selection weight 1; uncommon items have weight 0.35. Dogs retain the existing weapon rarity scale; `common` maps to `Ok`.
+Categories are `starter_weapon`, `global_passive`, `dog_inclusive`, `active`, and `consumable`. Dog-inclusive items bind to the individual pup selected when collected. Passive copies stack; active items occupy one slot and share its cooldown. Bombs and keys use counters. Shop prices double for each displayed floor after floor one. The base comes from `shop_price_bones`. Common items have selection weight 1; uncommon items have weight 0.35. Dogs retain the existing weapon rarity scale; `common` maps to `Ok`.
 
 This CSV is a design catalog, not a live game importer. After editing, ask Codex to apply the catalog changes. Codex can compare the rows with the implemented items, update mechanics and descriptions, build or revise models, and verify the result. New mechanics need implementation; adding a CSV row alone does not add an item to the game.
+
+## Arcade update
+
+Each pickup has a Sculta source in `assets/items/source/arcade`, a GLB in `assets/items`, a CSV row and a runtime definition in `scripts/game/pet_items.gd`.
+
+| Item | Per copy |
+| --- | --- |
+| Power Mat | 12 extra HP for a combat clear without taking a hit |
+| Puddle Boots | Multiply incoming damage by 0.75 during a slide |
+| Puppy Bank | 4 bones on the first damaging hit of each combat encounter |
+| Paw Points | Each subsequent paid shop purchase adds 8% pack damage for the rest of the run |
+| Double Dip | 2 extra bones on each bone payout, including a jackpot |
+| Last Bite | 90% more damage on the selected pup’s last round. Copies add together |
+
+Design references included [Risk of Rain 2’s recovery conditions](https://riskofrain2.wiki.gg/wiki/Category%3AHealing_Items), [The Binding of Isaac’s damage payouts](https://isaacrebirth.wiki/trinkets/swallowed-penny) and [Megabonk’s permanent pickup bonuses](https://megabonk.wiki/wiki/Items). Power Mat rewards a clean room, Puppy Bank limits payouts to one hit per encounter, and Paw Points ties progression to purchases.

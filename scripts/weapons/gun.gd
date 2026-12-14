@@ -267,6 +267,8 @@ func _spawn_projectile(origin: Vector3, direction: Vector3, is_crit: bool, w_pos
 	var shooter: Node3D = get_tree().get_first_node_in_group("player")
 	var projectile: Projectile = Projectile.create_from_stats(stats, origin, direction, shooter, w_position, false)
 	projectile.damage *= _multiplier("damage")
+	if current_ammo == 0:
+		projectile.damage *= 1.0 + _bonus("last_bite")
 	projectile.speed *= _multiplier("projectile_speed")
 	var homing_copies := _bonus_count("homing")
 	projectile.speed += homing_copies

@@ -81,8 +81,8 @@ func _create_mesh() -> void:
 	sphere_mesh.height = radius * 2
 	# Keep the chord error under 3 cm even in the 40 m boss room,
 	# so the floor doesn't swallow short grass between vertices.
-	sphere_mesh.radial_segments = 128
-	sphere_mesh.rings = 63
+	sphere_mesh.radial_segments = 80
+	sphere_mesh.rings = 39
 	sphere_mesh.is_hemisphere = false
 	mesh_instance.mesh = sphere_mesh
 	
@@ -91,6 +91,7 @@ func _create_mesh() -> void:
 	if shader:
 		var shader_mat := ShaderMaterial.new()
 		shader_mat.shader = shader
+		shader_mat.set_shader_parameter("casino",room_type == RoomTypes.Type.GAMBLING)
 		
 		# Set base properties - white albedo to not tint texture
 		var biome_colors := [Color(1.0, 1.03, 0.94), Color(1.08, 0.98, 0.80), Color(0.85, 1.02, 1.04)]

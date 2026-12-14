@@ -18,10 +18,33 @@ static func populate_room(run: Node, room: Node3D) -> void:
 		RoomTypes.Type.SHOP:
 			_populate_shop(run, room)
 		RoomTypes.Type.GAMBLING:
-			var machine := SlotMachine.new()
-			machine.configure(run, room)
-			room.add_child(machine)
-			place_on_surface(machine, room, _commerce_direction(run, room, [0.0]), _entry_direction(run, room))
+			_populate_arcade(run,room)
+
+static func _populate_arcade(run: Node, room: Node3D) -> void:
+	var offsets: Array[float] = [0.,-5.,5.,10.]
+	var anchor := _commerce_direction(run,room,offsets)
+	var entry := _entry_direction(run,room)
+	var right := _arcade_axis(entry,anchor)
+	var velvet := preload("res://scripts/items/velvet.gd").new()
+	velvet.run = run
+	room.add_child(velvet)
+	for i in offsets.size():
+		var actor: Node3D = velvet
+		if i < 3:
+			if i == 0:
+				actor = SlotMachine.new()
+			else:
+				actor = preload("res://scripts/items/arcade.gd").new()
+				actor.timing = i == 1
+				actor.stake = 5 * int(pow(2,maxi(0,int(run.current_floor)-1)))
+			actor.configure(run,room)
+			room.add_child(actor)
+			actor.wrecked.connect(velvet.eject)
+		var radial: Vector3 = (anchor + right * offsets[i]/room.radius).normalized()
+		place_on_surface(actor,room,radial,entry)
+
+static func shop_price(base: int, floor_number: int) -> int:
+	return base * int(pow(2,maxi(0,floor_number-1)))
 
 static func spawn_reward(run: Node, room: Node3D, count: int = 1, choice_group: bool = true) -> Array:
 	var choices: Array = PetItems.CATALOG.duplicate(true)
@@ -52,7 +75,8 @@ static func _populate_shop(run: Node, room: Node3D) -> void:
 	for index in range(count):
 		var item: Dictionary = choices.pop_at(PetItems.pick_index(choices, rng))
 		var pedestal := ItemPedestal.new()
-		pedestal.configure(run, room, item, int(item.get("shop_price", 15)))
+		var floor_number: int = run.display_floor() if run.has_method("display_floor") else run.current_floor
+		pedestal.configure(run, room, item, shop_price(int(item.get("shop_price",15)),floor_number))
 		room.add_child(pedestal)
 		var lateral: float = (index - (count - 1) * 0.5) * 3.2 / float(room.get("radius"))
 		place_on_surface(pedestal, room, (anchor + right * lateral).normalized(), entry)
@@ -189,6 +213,10 @@ static func _display_direction(run: Node, room: Node3D) -> Vector3:
 
 ## Shops and gambling displays occupy an open part of the sphere, with a wide
 ## walking corridor around every doorway, including undiscovered secret doors.
+static func _arcade_axis(entry: Vector3, anchor: Vector3) -> Vector3:
+	var tangent := entry.cross(anchor)
+	return tangent.normalized() if tangent.length_squared() > .00001 else _surface_right(anchor)
+
 static func _commerce_direction(run: Node, room: Node3D, offsets: Array[float]) -> Vector3:
 	var entry := _entry_direction(run, room)
 	var player: Node3D = run.get("player")
@@ -198,13 +226,13 @@ static func _commerce_direction(run: Node, room: Node3D, offsets: Array[float]) 
 	var radius := maxf(float(room.get("radius")), 1.0)
 	var first_angle := minf(COMMERCE_ENTRY_DISTANCE / radius, PI)
 	var preferred := (entry * cos(first_angle) + tangent * sin(first_angle)).normalized()
-	if _commerce_clearance(room, preferred, offsets) >= COMMERCE_PORTAL_CLEARANCE:
+	if _commerce_clearance(room, preferred, offsets,entry) >= COMMERCE_PORTAL_CLEARANCE:
 		return preferred
 	var sideways := entry.cross(tangent).normalized()
 	var best := preferred
 	var best_score := INF
 	var fallback := preferred
-	var fallback_clearance := _commerce_clearance(room, preferred, offsets)
+	var fallback_clearance := _commerce_clearance(room, preferred, offsets,entry)
 	# A deterministic scan keeps decoration independent of inventory/drop RNG.
 	var ring_count := maxi(1, ceili((PI * radius - COMMERCE_ENTRY_DISTANCE) / 2.0))
 	for ring in range(ring_count + 1):
@@ -212,7 +240,7 @@ static func _commerce_direction(run: Node, room: Node3D, offsets: Array[float]) 
 		for bearing_index in range(32):
 			var bearing := TAU * bearing_index / 32.0
 			var direction := (entry * cos(angle) + (tangent * cos(bearing) + sideways * sin(bearing)) * sin(angle)).normalized()
-			var clearance := _commerce_clearance(room, direction, offsets)
+			var clearance := _commerce_clearance(room, direction, offsets,entry)
 			if clearance > fallback_clearance:
 				fallback = direction
 				fallback_clearance = clearance
@@ -224,12 +252,12 @@ static func _commerce_direction(run: Node, room: Node3D, offsets: Array[float]) 
 				best_score = score
 	return best if best_score < INF else fallback
 
-static func _commerce_clearance(room: Node3D, anchor: Vector3, offsets: Array[float]) -> float:
+static func _commerce_clearance(room: Node3D, anchor: Vector3, offsets: Array[float], entry := Vector3.ZERO) -> float:
 	var portals = room.get("portals")
 	if not portals is Array or portals.is_empty():
 		return INF
 	var radius := maxf(float(room.get("radius")), 1.0)
-	var right := _surface_right(anchor)
+	var right := _arcade_axis(entry,anchor) if room.room_type == RoomTypes.Type.GAMBLING and offsets.size() > 1 else _surface_right(anchor)
 	var clearance := INF
 	for offset in offsets:
 		var direction := (anchor + right * offset / radius).normalized()

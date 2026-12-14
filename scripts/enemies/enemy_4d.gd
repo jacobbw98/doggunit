@@ -340,6 +340,8 @@ func _create_carried_dog() -> void:
 	_muzzle_flash = MeshInstance3D.new()
 	_muzzle_flash.name = "MuzzleFlash"
 	var flash := SphereMesh.new()
+	flash.radial_segments = 8
+	flash.rings = 4
 	flash.radius = dog_scale * 0.3
 	flash.height = flash.radius * 2.0
 	_muzzle_flash.mesh = flash

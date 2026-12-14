@@ -20,7 +20,7 @@ signal position_4d_changed(pos: Vector4D)
 ## Ground deceleration rate (units/sec²) - higher = faster stops
 @export var deceleration: float = 130.0
 ## Air acceleration - lower than ground for less floaty air control
-@export var air_acceleration: float = 28.0
+@export var air_acceleration: float = 34.0
 ## Air deceleration - lower for momentum preservation in air
 @export var air_deceleration: float = 5.0
 ## Gravity multiplier - higher = faster falls, snappier jumps
@@ -456,6 +456,8 @@ func _drive(delta: float, raw_input: Vector3, speed: float, is_grounded: bool, s
 
 		# Use acceleration rate (different for ground vs air)
 		var accel := acceleration if is_grounded else air_acceleration
+		if is_grounded and horizontal_vel.dot(target_vel) < 0:
+			accel = maxf(accel, deceleration * 1.25)
 		horizontal_vel = horizontal_vel.move_toward(target_vel, accel * delta)
 
 		# Slowly decay momentum when walking
@@ -475,7 +477,7 @@ func _drive(delta: float, raw_input: Vector3, speed: float, is_grounded: bool, s
 			if horizontal_vel.length() < stop_threshold:
 				horizontal_vel = Vector3.ZERO
 
-		current_momentum = lerpf(current_momentum, 0.0, 3.0 * delta)
+		current_momentum = move_toward(current_momentum, 0.0, deceleration * delta) if is_grounded and not crouch_pressed else current_momentum * exp(-3.0 * delta)
 
 	# Recombine: gravity/jump stays, movement is applied horizontally
 	velocity = horizontal_vel + vertical_vel
@@ -618,6 +620,9 @@ func _fire_weapon() -> void:
 func take_damage(amount: int, damage_type: GunTypes.Type = GunTypes.Type.EXPLOSIVE) -> void:
 	if current_health <= 0 or get_meta("god_mode", false):
 		return
+	var manager := get_tree().get_first_node_in_group("run_manager")
+	if manager and manager.has_method("adjust_hit") and manager.player == self:
+		amount = manager.adjust_hit(amount)
 	current_health -= amount
 	current_health = max(current_health, 0)
 	

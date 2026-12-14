@@ -130,6 +130,8 @@ func _create_visual() -> void:
 	mesh_instance = MeshInstance3D.new()
 	
 	var sphere := SphereMesh.new()
+	sphere.radial_segments = 8
+	sphere.rings = 4
 	var size: float = 0.15
 	if gun_stats:
 		size = 0.1 + gun_stats.projectile_size * 0.1
