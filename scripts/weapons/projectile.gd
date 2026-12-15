@@ -442,6 +442,13 @@ func _on_body_entered(body: Node3D) -> void:
 func _handle_wall_collision(normal: Vector3 = Vector3.ZERO) -> void:
 	_resolve_collision(null, normal)
 
+func _confirm_hit(body: Node3D) -> void:
+	if not is_instance_valid(shooter) or not shooter.is_in_group("player"):
+		return
+	var hud := shooter.get_node_or_null("PlayerHUD")
+	if hud and (body.is_in_group("enemies") or body.is_in_group("cover")):
+		hud.confirm_hit(body.is_queued_for_deletion(),body.is_in_group("cover"))
+
 func _resolve_collision(body: Node3D, normal: Vector3) -> void:
 	if _impact_handled or (is_instance_valid(body) and (body == shooter or _body_is_blocked(body))):
 		return
@@ -464,9 +471,11 @@ func _resolve_collision(body: Node3D, normal: Vector3) -> void:
 			if damage_type == GunTypes.Type.EXPLOSIVE:
 				_explode()
 			body.take_damage(int(damage),damage_type,global_position)
+			_confirm_hit(body)
 			queue_free()
 			return
 		body.take_damage(int(damage), damage_type)
+		_confirm_hit(body)
 	match damage_type:
 		GunTypes.Type.EXPLOSIVE:
 			_explode()

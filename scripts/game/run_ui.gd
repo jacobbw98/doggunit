@@ -4,6 +4,14 @@ var run: RunManager
 var root: Control
 var overlay: ColorRect
 var content: VBoxContainer
+var active_slot: PanelContainer
+var gain: Label
+var gain_amount := 0
+var gain_time := 0.
+var stamp: Label
+var arrival: Label
+var last_stage := 0
+var arrival_time := 0.
 var status: Label
 var hint: Label
 var boss_label: Label
@@ -29,22 +37,46 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = KennelUI.make_theme()
 	add_child(root)
+	var board := Panel.new()
+	root.add_child(board)
+	board.position = Vector2(28,120)
+	board.size = Vector2(408,109)
+	var backdrop := StyleBoxFlat.new()
+	backdrop.bg_color = Color("0d1c2be6")
+	backdrop.set_corner_radius_all(16)
+	board.add_theme_stylebox_override("panel",backdrop)
+	arrival = KennelUI.label("",36,KennelUI.CREAM)
+	root.add_child(arrival)
+	arrival.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	arrival.offset_left = -400
+	arrival.offset_right = 400
+	arrival.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	arrival.hide()
+	stamp = KennelUI.label("",19,KennelUI.GOLD)
+	root.add_child(stamp)
+	stamp.position = Vector2(35,239)
 	status = KennelUI.label("", 20)
-	status.position = Vector2(24, 125)
+	status.position = Vector2(45, 130)
 	root.add_child(status)
-	currency = KennelUI.label("", 23, KennelUI.GOLD)
-	currency.position = Vector2(24, 190)
+	currency = KennelUI.label("", 20, KennelUI.GOLD)
+	currency.position = Vector2(45, 189)
 	root.add_child(currency)
-	var active_slot := PanelContainer.new()
+	gain = KennelUI.label("",25,KennelUI.GOLD)
+	gain.position = Vector2(449,186)
+	gain.hide()
+	root.add_child(gain)
+	run.bones_earned.connect(_bank)
+	active_slot = PanelContainer.new()
 	root.add_child(active_slot)
 	active_slot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	active_slot.offset_left = 24
-	active_slot.offset_right = 370
-	active_slot.offset_top = -200
-	active_slot.offset_bottom = -102
+	active_slot.offset_left = 28
+	active_slot.offset_right = 436
+	active_slot.offset_top = -185
+	active_slot.offset_bottom = -78
 	var slot_style := StyleBoxFlat.new()
 	slot_style.bg_color = Color(0.035, 0.07, 0.09, 0.88)
 	slot_style.border_color = KennelUI.MINT
+	slot_style.set_corner_radius_all(16)
 	slot_style.set_border_width_all(2)
 	slot_style.set_content_margin_all(12)
 	active_slot.add_theme_stylebox_override("panel", slot_style)
@@ -59,12 +91,15 @@ func _ready() -> void:
 	pickup_notice = KennelUI.label("", 23, KennelUI.MINT)
 	pickup_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pickup_notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	pickup_notice.position = Vector2(-430, 90)
+	pickup_notice.offset_left = -430
+	pickup_notice.offset_right = 430
+	pickup_notice.offset_top = 133
 	pickup_notice.custom_minimum_size.x = 860
 	root.add_child(pickup_notice)
 	hint = KennelUI.label("", 20, KennelUI.MINT)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	hint.position = Vector2(24, -82)
+	hint.offset_left = 30
+	hint.offset_top = -64
 	root.add_child(hint)
 	var minimap := RoomMinimap.new()
 	root.add_child(minimap)
@@ -112,9 +147,16 @@ func _ready() -> void:
 	boss_bar = ProgressBar.new()
 	boss_bar.custom_minimum_size = Vector2(560, 18)
 	boss_bar.show_percentage = false
+	boss_box.add_theme_constant_override("separation",6)
+	var boss_track := backdrop.duplicate() as StyleBoxFlat
+	boss_track.set_corner_radius_all(8)
+	boss_bar.add_theme_stylebox_override("background",boss_track)
+	var boss_fill := boss_track.duplicate() as StyleBoxFlat
+	boss_fill.bg_color = Color("ff807b")
+	boss_bar.add_theme_stylebox_override("fill",boss_fill)
 	boss_box.add_child(boss_bar)
 	boss_bar.hide()
-	for caption in [status, currency, boss_label, hint, pickup_notice]:
+	for caption in [gain,stamp, arrival, boss_label, hint, pickup_notice]:
 		caption.add_theme_color_override("font_outline_color", Color("170f2e"))
 		caption.add_theme_constant_override("outline_size", 6)
 	overlay = ColorRect.new()
@@ -134,15 +176,46 @@ func _ready() -> void:
 	run.wager_requested.connect(_show_wager)
 	GameManager.run_ended.connect(_show_end)
 
+func _bank(amount: int) -> void:
+	if gain_time <= 0.:
+		gain_amount = 0
+		var mix := get_tree().get_first_node_in_group("soundscape")
+		if mix and not run.opening:
+			mix.cue("bone")
+	gain_amount += amount
+	gain_time = 1.1
+	gain.text = "+%d" % gain_amount
+
 func _process(delta: float) -> void:
 	if not run:
 		return
 	visible = not run.opening or not run.opening.changing or not modal.is_empty()
-	status.text = run.get_status_text()
+	if not run.loading and run.display_floor() != last_stage:
+		last_stage = run.display_floor()
+		var names := ["Burrow","Sphere Soup","Sunshell Beach","Mosswood","Deep Grove"]
+		var index := clampi(last_stage-1,0,4) if run.include_opening else (4 if last_stage==3 else 3)
+		arrival.text = "•   "+names[index].to_upper()+"   •"
+		arrival_time = 2.4
+	if not get_tree().paused:
+		arrival_time = maxf(0.,arrival_time-delta)
+		gain_time = maxf(0.,gain_time-delta)
+	gain.visible = gain_time > 0.
+	gain.modulate.a = smoothstep(0.,.4,gain_time)
+	gain.position.y = 166.+20.*gain_time
+	arrival.visible = arrival_time > 0. and modal.is_empty()
+	arrival.modulate.a = smoothstep(0.,.6,arrival_time)
+	arrival.offset_top = 49.-16.*smoothstep(1.95,2.4,arrival_time)
+	active_slot.visible = not run.active_item.is_empty() and not run.opening
+	var text := run.get_status_text()
+	if status.text != text:
+		status.text = text
+		var width := status.get_theme_font("font").get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+		status.add_theme_font_size_override("font_size",mini(20,floori(374.*20./maxf(width,1.))))
 	currency.text = "BONES  %d     BOMBS  %d     KEYS  %d" % [run.bones, run.bombs, run.keys]
 	active_name.text = run.active_item.get("name", "Empty slot")
 	active_status.text = run.get_active_status()
-	notice_remaining = maxf(0.0, notice_remaining - delta)
+	if modal.is_empty():
+		notice_remaining = maxf(0.0, notice_remaining - delta)
 	pickup_notice.visible = notice_remaining > 0.0 and modal.is_empty()
 	interaction.text = ""
 	item_description.text = ""
@@ -184,15 +257,18 @@ func _process(delta: float) -> void:
 		# Apply it now so the panel contains the full effect and flavor text.
 		item_details.size.y = item_details.get_combined_minimum_size().y
 	var trail: String = run.generator.get_secret_hint() if not run.loading else ""
-	hint.text = "WALK INTO ITEMS    •    F  DOGS / SHOP / SLOTS / LOCKS    •    E  ACTIVE    •    G  BOMB\nR  RELOAD    •    Q  SNIFF: %s    •    ESC  PAUSE" % ("ON" if run.generator.secret_scan_enabled else "OFF")
+	hint.text = "F   Interact     •     G   Bomb     •     Q   Sniff     •     Esc   Pack"
 	if run.opening:
-		hint.text = run.opening.hint()
-		if run.opening.changing or run.opening.remaining > 0:
+		hint.text = run.opening.hint().get_slice("\n",0)
+		if run.opening.changing or (run.opening.remaining > 0 and not pickup_notice.text.begins_with("Music ")):
 			pickup_notice.hide()
 	elif not trail.is_empty():
-		hint.text += "\n" + trail
-	if run.include_opening and not run.opening and not run.loading:
-		currency.text += "   •   " + ("EXIT PAID" if run.wagered else "PLAY A CASINO GAME OR RISK THE EXIT")
+		hint.text = trail
+	elif run.generator.secret_scan_enabled:
+		hint.text = "Sniffing for secrets    •    Q   Stop"
+	stamp.visible = run.include_opening and not run.opening and not run.loading
+	stamp.text = "✓  Exit paid" if run.wagered else "Arcade stamp needed for a safe exit"
+	stamp.add_theme_color_override("font_color",KennelUI.MINT if run.wagered else KennelUI.GOLD)
 	boss_label.text = ""
 	boss_bar.hide()
 	for boss in get_tree().get_nodes_in_group("bosses"):
@@ -202,6 +278,7 @@ func _process(delta: float) -> void:
 		boss_bar.max_value = boss.max_health
 		boss_bar.value = boss.current_health
 		boss_bar.show()
+		arrival.hide()
 		break
 
 func _input(event: InputEvent) -> void:
@@ -285,7 +362,7 @@ func _find_interactable(manual_only: bool = false) -> Node3D:
 	return best
 
 func _show_pause() -> void:
-	_begin_modal("pause", "TAKING A BREATHER.", "Your pack and your run are waiting right here.")
+	_begin_modal("pause", "TAKING A BREATHER.", "Seed %d    •    Score %d    •    %d rooms cleared" % [GameManager.run_seed,GameManager.current_score,GameManager.rooms_cleared])
 	var resume_button := KennelUI.button("BACK TO THE WALK", _resume)
 	content.add_child(resume_button)
 	resume_button.grab_focus()
@@ -299,9 +376,36 @@ func _show_pause() -> void:
 	var inventory := KennelUI.label("PASSIVES: " + (", ".join(items) if not items.is_empty() else "None yet. Find treats on room pedestals."), 20)
 	inventory.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inventory.custom_minimum_size.x = 980
-	content.add_child(inventory)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(1000,145)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(scroll)
+	scroll.add_child(inventory)
 	content.add_child(KennelUI.label("ACTIVE: %s   ·   BONES %d   ·   BOMBS %d   ·   KEYS %d" % [run.active_item.get("name", "Empty"), run.bones, run.bombs, run.keys], 20, KennelUI.MINT))
+	content.add_child(KennelUI.label("WASD  Move   •   Space  Jump   •   Ctrl  Slide   •   1–3  Switch pup   •   Left click  Bark   •   R  Reload",20))
+	content.add_child(KennelUI.label("F  Interact   •   E  Active item   •   G  Bomb   •   Q  Sniff   •   M  Music   •   Esc  Resume",20))
+	var sound := get_tree().get_first_node_in_group("soundscape")
+	if sound:
+		var options := HBoxContainer.new()
+		options.add_theme_constant_override("separation",14)
+		content.add_child(options)
+		for setting in ["Music","Screen pulse"]:
+			var toggle := KennelUI.button("",_toggle_setting.bind(sound,setting))
+			toggle.name = setting.to_pascal_case()
+			toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			options.add_child(toggle)
+			toggle.text = setting+"   /   "+("OFF" if (sound.quiet if setting=="Music" else sound.reduced) else "ON")
 	content.add_child(KennelUI.button("END WALK & RETURN TO MENU", _to_menu))
+
+func _toggle_setting(sound: Node, setting: String) -> void:
+	if setting == "Music":
+		sound.toggle_music()
+	else:
+		sound.reduced = not sound.reduced
+		sound.save_preferences()
+	var button := content.find_child(setting.to_pascal_case(),true,false) as Button
+	var off: bool = sound.quiet if setting == "Music" else sound.reduced
+	button.text = setting+"   /   "+("OFF" if off else "ON")
 
 func _resume() -> void:
 	GameManager.resume_game()

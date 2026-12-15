@@ -39,6 +39,16 @@ The opening grants one bone per foe, heals five HP per dungeon clear or seven pe
 
 All five campaign floors use art-lab preset 17 with warm light, cool ambient fill, 18 tone bands and no ink outline. Jellybugs, crabs and dolphins squint and squash on impact. Stars scatter from hits and bursts. The screen edges briefly flare when you take damage.
 
+### HUD and feedback
+
+A short title marks each floor. The campaign visits Burrow, Sphere Soup, Sunshell Beach, Mosswood and Deep Grove. The route map stays in the upper right. The active item panel appears once you have an item. The gold number beside the wallet adds up bones collected close together.
+
+The paw meter leaves a short trail after damage. The raised gold slot shows the current pup. The ammo counter keeps its numbers during reloads, and the gold ring around the reticle tracks the same reload. Direct hits show cream ticks for enemies and mint ticks for cover. A finishing hit extends the ticks and a defeated enemy gives a gold flash.
+
+Press **Esc** for the seed, controls, scrollable inventory and presentation settings. Turning **Screen pulse** off removes the music-driven brightness change and softens the damage flash. Music and screen preferences persist in `user://presentation.cfg`. The wind can still respond to sound effects. The soundscape synthesizes short cues for a completed reload, a group of bone pickups, an item and a cleared fight.
+
+[Presentation regression](tests/presentation_regression.gd) checks the opening title, pickups, reload and switch behavior, hit confirmation, audio cue generation, preference storage and pause controls.
+
 ### Beach and breakable cover
 
 Level 3 wraps sand, turquoise shallows and foam around the inside of each sphere. Water is a surface pattern you can walk on. The arcade keeps its carpet. Try moving behind a striped cabana, then peek around the side. A parasol only stops a shot where it meets the pole or canopy.
@@ -582,6 +592,7 @@ initial_w = 0.0
 
 | Date | Version | Changes |
 |------|---------|---------|
+| 2026-12-14 | Presentation | Paw and ammo meters, reticle feedback, chimes, contact shadows, shore glints and pause preferences |
 | 2026-12-14 | Arcade and enemy navigation | Big Spin, Puppy Claw, 1% item odds, cover navigation and pairwise item tests |
 | 2026-12-14 | Plush Toy | Beach, breakable scenery, five tracks, mix-driven wind and cartoon impacts |
 | 2026-12-14 | Arcade | Two new games, Velvet, shop scaling, six items, movement tuning and art lab |

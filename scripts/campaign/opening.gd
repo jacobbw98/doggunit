@@ -253,10 +253,11 @@ func _enter(id: int) -> void:
 func _kill() -> void:
 	GameManager.enemy_killed()
 	remaining -= 1
-	run.bones += 1
+	run.add_bones(1)
 	if remaining > 0:
 		return
 	GameManager.room_cleared()
+	run.combat_cleared.emit()
 	cleared[index] = true
 	player.heal(5 if stage == 1 else 7)
 	if index == centers.size()-1:
@@ -353,7 +354,7 @@ func _transition() -> void:
 func status() -> String:
 	if changing:
 		return message
-	return "FLOOR %d / 5   ·   %s   %02d / %02d\n%d left   ·   SEED %d   ·   SCORE %d" % [stage,"BURROW" if stage == 1 else "SPHERE SOUP",index+1,centers.size(),remaining,GameManager.run_seed,GameManager.current_score]
+	return "FLOOR %d / 5   ·   %s   %02d / %02d\n%d left   ·   SCORE %d" % [stage,"BURROW" if stage == 1 else "SPHERE SOUP",index+1,centers.size(),remaining,GameManager.current_score]
 
 func hint() -> String:
 	if changing:

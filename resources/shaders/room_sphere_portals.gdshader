@@ -90,6 +90,11 @@ void fragment() {
 		vec3 sand = mix(vec3(.65,.31,.095),vec3(.98,.68,.34),.66*dune+.34*grain);
 		sand += .045*ripple + .12*smoothstep(.8,.94,grain);
 		vec3 surf = mix(vec3(.03,.52,.62),vec3(.28,.91,.84),smoothstep(-1.,-.55,tide));
+		// Thin foam trails ease back into the sea behind the moving shoreline.
+		float wave = edge*4.0 + .6*sin(p.y*1.1+p.x*.45) + .65*sin(TIME*1.7);
+		float glint = sin(p.x*2.+p.z*.82+TIME*.8)+sin(p.z*2.8+p.y+TIME*.63);
+		surf += vec3(.22,.31,.26)*smoothstep(1.82,2.,glint)*(1.-smoothstep(.12,.32,pixel_size));
+		surf += vec3(.09,.13,.12)*smoothstep(.93,.99,cos(wave))*(.3+.7*dune);
 		vec3 shore = mix(surf,sand,smoothstep(-.66,-.59,tide));
 		ALBEDO = .69*mix(shore,vec3(.97,1.,.91),1.-smoothstep(.033,.09,abs(tide+.64)));
 		EMISSION = ALBEDO*.14;

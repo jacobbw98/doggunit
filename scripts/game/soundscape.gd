@@ -20,6 +20,9 @@ var clock := 0.0
 var voices: Array[AudioStreamPlayer] = []
 var next := 0
 var quiet := false
+var reduced := false
+const PREFS := "user://presentation.cfg"
+var cues := {}
 var lint := CPUParticles3D.new()
 @onready var run = $"../RunManager"
 @onready var player = $"../Player"
@@ -27,6 +30,14 @@ var lint := CPUParticles3D.new()
 
 func _ready() -> void:
 	add_to_group("soundscape")
+	var prefs := ConfigFile.new()
+	if prefs.load(PREFS) == OK:
+		quiet = prefs.get_value("sound","quiet",false)
+		reduced = prefs.get_value("screen","reduced",false)
+	run.item_acquired.connect(func(_item): cue("item"))
+	run.combat_cleared.connect(cue.bind("clear"))
+	cues = {"bone": _bells([1046,1318],.045), "ready": _bells([660,880],.055), "item": _bells([784,1175,1568],.075),
+		"clear": _bells([523,659,784,1046],.10)}
 	add_child(music)
 	music.volume_db = -11
 	for i in 8:
@@ -75,10 +86,12 @@ func impact(kind: int) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.pressed and not event.echo and event.keycode == KEY_M:
-		quiet = not quiet
-		music.stream_paused = quiet
+		toggle_music()
+		run.pickup_message.emit("Music off" if quiet else "Music on")
 
 func _process(delta: float) -> void:
+	if run.loading and floor_number == 0:
+		return
 	var stage := clampi(run.display_floor() + (0 if run.include_opening else 2),1,SCORE.size())
 	if floor_number != stage:
 		floor_number = stage
@@ -91,8 +104,8 @@ func _process(delta: float) -> void:
 	react(delta,bass,highs)
 	clock += delta * (1.3 + gust * 2.)
 	lint.gravity = player.global_basis * Vector3(.42+gust*2.,.16*sin(clock),.24)
-	grade.set_shader_parameter("pulse",pulse)
-	grade.set_shader_parameter("hurt",hurt)
+	grade.set_shader_parameter("pulse",0. if reduced else pulse)
+	grade.set_shader_parameter("hurt",hurt*.25 if reduced else hurt)
 	hurt = move_toward(hurt,0.,delta*4.)
 	for cloud in get_tree().get_nodes_in_group("clouds"):
 		cloud.rotation.z = (.026+gust*.05)*sin(clock+cloud.position.x)
@@ -101,3 +114,44 @@ func _process(delta: float) -> void:
 func react(delta: float, bass: float, highs: float) -> void:
 	pulse = maxf(pulse - delta*3.8, clampf(bass*13. + highs*11.,0.,1.))
 	gust = lerpf(gust,clampf(highs*32. + pulse*.52,0.,1.),1.-exp(-delta*9.))
+
+func toggle_music() -> void:
+	quiet = not quiet
+	music.stream_paused = quiet
+	save_preferences()
+
+func save_preferences() -> void:
+	var prefs := ConfigFile.new()
+	prefs.set_value("sound","quiet",quiet)
+	prefs.set_value("screen","reduced",reduced)
+	prefs.save(PREFS)
+
+func cue(id: String) -> void:
+	if not playback:
+		return
+	var voice := voices[next]
+	next = (next+1)%voices.size()
+	voice.stream = cues[id]
+	voice.pitch_scale = 1.
+	voice.play()
+
+# Small overlapping mallet notes with a soft attack and a short release.
+func _bells(notes: Array, interval: float) -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = 22050
+	var samples := PackedByteArray()
+	var frames := int((notes.size()*interval+.22)*clip.mix_rate)
+	samples.resize(frames*2)
+	for i in frames:
+		var sample := 0.
+		for j in notes.size():
+			var t := float(i)/clip.mix_rate-interval*j
+			if t < 0. or t > .22:
+				continue
+			var phase: float = TAU*notes[j]*t
+			var envelope := minf(1.,t*300.)*exp(-21.*t)*minf(1.,(.22-t)*100.)
+			sample += envelope*(sin(phase)+.19*sin(phase*2.01))
+		samples.encode_s16(i*2,roundi(sample*8800.))
+	clip.data = samples
+	return clip

@@ -4,6 +4,8 @@ extends Node
 signal floor_changed(floor_number: int)
 signal item_acquired(item_name: String)
 signal floor_completed()
+signal combat_cleared()
+signal bones_earned(amount: int)
 signal wager_requested()
 var wagered := false
 var previous_room_id := -1
@@ -291,6 +293,7 @@ func _clear_room(room_id: int) -> void:
 	room_states[room_id].remaining = 0
 	room_states[room_id].cleared = true
 	if room_states[room_id].get("combat_started", false):
+		combat_cleared.emit()
 		recharge_active_from_room()
 		if not room_states[room_id].get("hurt",false):
 			player.heal(12 * get_item_count("nap_mat"))
@@ -535,6 +538,7 @@ func add_bones(amount: int) -> void:
 	if amount <= 0:
 		return
 	bones += amount
+	bones_earned.emit(amount)
 	status_changed.emit()
 
 func spend_bones(amount: int) -> bool:
@@ -739,4 +743,4 @@ func get_status_text() -> String:
 	var room = generator.get_room(current_room_id)
 	var room_name: String = RoomTypes.ROOM_NAMES.get(room.room_type, "Unknown") if room else "Between rooms"
 	var remaining: int = room_enemy_counts.get(current_room_id, room_states.get(current_room_id, {}).get("remaining", 0))
-	return "FLOOR %d / %d  ·  %s  ·  %d hostile%s\nSEED %d  ·  %d treats  ·  SCORE %d" % [display_floor(), max_floors + (2 if include_opening else 0), room_name, remaining, "s" if remaining != 1 else "", GameManager.run_seed, run_modifiers.size(), GameManager.current_score]
+	return "FLOOR %d / %d  ·  %s  ·  %d hostile%s\n%d treats  ·  SCORE %d" % [display_floor(), max_floors + (2 if include_opening else 0), room_name, remaining, "s" if remaining != 1 else "", run_modifiers.size(), GameManager.current_score]

@@ -9,6 +9,7 @@ var visual: Node3D
 var rest: Transform3D
 var flash := 0.
 var height := 0.
+static var shade: GradientTexture2D
 
 func build(model: Node3D, size: float) -> void:
 	visual = model
@@ -32,12 +33,39 @@ func build(model: Node3D, size: float) -> void:
 	var shell := ConcavePolygonShape3D.new()
 	shell.backface_collision = true
 	shell.set_faces(faces)
+	_contact_shadow(faces)
 	var collider := CollisionShape3D.new()
 	collider.shape = shell
 	add_child(collider)
 	collision_mask = 0
 	visibility_changed.connect(_sync)
 	_sync()
+
+# Project a single shared, feathered texture onto the actual curved ground.
+# Decorative shading belongs to the body so breaking cover clears it too.
+func _contact_shadow(faces: PackedVector3Array) -> void:
+	if faces.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	if not shade:
+		shade = GradientTexture2D.new()
+		shade.fill = GradientTexture2D.FILL_RADIAL
+		shade.fill_from = Vector2(.5,.5)
+		shade.fill_to = Vector2(1.,.5)
+		shade.gradient = Gradient.new()
+		shade.gradient.offsets = PackedFloat32Array([0.,.55,1.])
+		shade.gradient.colors = PackedColorArray([Color.WHITE,Color(1,1,1,.77),Color.TRANSPARENT])
+	var extent := Vector2.ZERO
+	for point in faces:
+		extent = extent.max(Vector2(absf(point.x),absf(point.z)))
+	var patch := Decal.new()
+	patch.texture_albedo = shade
+	patch.modulate = Color("392b5966")
+	patch.size = Vector3(extent.x*2.8,1.6/scale.y,extent.y*2.8)
+	patch.normal_fade = .4
+	patch.distance_fade_enabled = true
+	patch.distance_fade_begin = 38.
+	patch.distance_fade_length = 10.
+	add_child(patch)
 
 func _sync() -> void:
 	collision_layer = 17 if health > 0 and is_visible_in_tree() else 0

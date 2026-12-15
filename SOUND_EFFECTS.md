@@ -1,6 +1,6 @@
 # Doggun’it recording checklist
 
-The game already includes [five original loops](PROJECT_WIKI.md#music-and-wind) and temporary synthesized pluck, crunch and pop cues in `assets/music`. The checklist below covers further recordings.
+The game already includes [five original loops](PROJECT_WIKI.md#music-and-wind) and temporary synthesized pluck, crunch and pop cues in `assets/music`. The soundscape also synthesizes four short mallet cues for reloads, bones, items and cleared fights. The checklist below covers further recordings.
 
 Record dry mono WAVs at 48 kHz, 24-bit if possible. Leave a little silence at both ends and avoid clipping. Use the cue ID with a two-digit take number, for example `velvet_out_02.wav`. The numbers below are suggested variations. Mark loop points separately. These are recording requests, not installed audio files.
 

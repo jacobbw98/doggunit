@@ -1,189 +1,172 @@
-# Player HUD - Shows health, ammo, and 3 gun slots
 class_name PlayerHUD
 extends CanvasLayer
 
-# UI references
-var health_bar: ProgressBar
-var health_label: Label
-var ammo_label: Label
-var gun_slots: Array[Panel] = []
-var gun_labels: Array[Label] = []
+const MINT := KennelUI.MINT
+const GOLD := KennelUI.GOLD
+const CREAM := KennelUI.CREAM
+const PINK := Color("ff807b")
+const DIM := Color("a8c6cd")
+const TRACK := Color("385163")
+const TYPES := [PINK, Color("ceacff"), Color("83dafb"), GOLD]
 
-# Player reference
-var player: Node
+var player: CharacterBody3D
 var weapon_manager: WeaponManager
-var _observed_gun: Gun
+var canvas := Control.new()
+var panel := StyleBoxFlat.new()
+var selected := StyleBoxFlat.new()
+var font := ThemeDB.fallback_font
+var previous_health: float
+var trail_time := 0.
+var previous_gun: Gun
+var reload_progress := -1.
+var reload_total := 0.
+var kick := 0.
+var hit_time := 0.
+var hit_color := CREAM
+var finishing_hit := false
 
 func _ready() -> void:
-	_create_ui()
-	await get_tree().process_frame
-	_connect_to_player()
+	player = get_parent() as CharacterBody3D
+	weapon_manager = player.get_node("Camera3D/WeaponManager")
+	previous_health = player.current_health
+	panel.bg_color = Color("0d1c2bee")
+	panel.border_color = Color("425868")
+	panel.set_border_width_all(2)
+	panel.set_corner_radius_all(18)
+	selected = panel.duplicate()
+	selected.border_color = GOLD
+	selected.bg_color = Color("352936f5")
+	selected.set_border_width_all(3)
+	canvas.name = "HUDContainer"
+	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(canvas)
+	canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	canvas.draw.connect(_draw_hud)
 
-func _create_ui() -> void:
-	# Main container
-	var main_container := Control.new()
-	main_container.name = "HUDContainer"
-	main_container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	main_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(main_container)
-	
-	# Health bar (top left)
-	var health_container := VBoxContainer.new()
-	health_container.position = Vector2(20, 20)
-	health_container.size = Vector2(200, 50)
-	main_container.add_child(health_container)
-	
-	var health_title := Label.new()
-	health_title.text = "HEALTH"
-	health_title.add_theme_font_size_override("font_size", 12)
-	health_container.add_child(health_title)
-	
-	health_bar = ProgressBar.new()
-	health_bar.custom_minimum_size = Vector2(200, 20)
-	health_bar.value = 100
-	health_bar.show_percentage = false
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.2, 0.2, 0.2)
-	health_bar.add_theme_stylebox_override("background", style)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.8, 0.2, 0.2)
-	health_bar.add_theme_stylebox_override("fill", fill)
-	health_container.add_child(health_bar)
-	
-	health_label = Label.new()
-	health_label.text = "100 / 100"
-	health_label.add_theme_font_size_override("font_size", 14)
-	health_container.add_child(health_label)
-	
-	# Ammo (bottom right)
-	ammo_label = Label.new()
-	ammo_label.name = "AmmoLabel"
-	ammo_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	ammo_label.position = Vector2(-150, -60)
-	ammo_label.size = Vector2(130, 40)
-	ammo_label.text = "-- / --"
-	ammo_label.add_theme_font_size_override("font_size", 24)
-	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	main_container.add_child(ammo_label)
-	
-	for caption in [health_title, health_label, ammo_label]:
-		caption.add_theme_color_override("font_outline_color", Color("170f2e"))
-		caption.add_theme_constant_override("outline_size", 5)
+func _observe(gun: Gun) -> void:
+	if is_instance_valid(previous_gun):
+		previous_gun.gun_fired.disconnect(_fired)
+		previous_gun.gun_reloaded.disconnect(_loaded)
+	previous_gun = gun
+	kick = 0.
+	if gun:
+		gun.gun_fired.connect(_fired)
+		gun.gun_reloaded.connect(_loaded)
+	reload_total = 0.
 
-	# Gun slots (bottom center)
-	var slots_container := HBoxContainer.new()
-	slots_container.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	slots_container.position = Vector2(-120, -80)
-	slots_container.add_theme_constant_override("separation", 10)
-	main_container.add_child(slots_container)
-	
-	for i in range(3):
-		var slot := Panel.new()
-		slot.custom_minimum_size = Vector2(70, 50)
-		
-		var slot_style := StyleBoxFlat.new()
-		slot_style.bg_color = Color(0.1, 0.1, 0.1, 0.8)
-		slot_style.border_color = Color(0.5, 0.5, 0.5)
-		slot_style.set_border_width_all(2)
-		slot.add_theme_stylebox_override("panel", slot_style)
-		
-		var slot_label := Label.new()
-		slot_label.text = str(i + 1) + ": Empty"
-		slot_label.add_theme_font_size_override("font_size", 11)
-		slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		slot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		slot_label.set_anchors_preset(Control.PRESET_FULL_RECT)
-		slot.add_child(slot_label)
-		
-		slots_container.add_child(slot)
-		gun_slots.append(slot)
-		gun_labels.append(slot_label)
+func _fired() -> void:
+	kick = 1.
 
-func _connect_to_player() -> void:
-	player = get_tree().get_first_node_in_group("player")
-	if not player:
+func _loaded() -> void:
+	var mix := get_tree().get_first_node_in_group("soundscape")
+	if mix:
+		mix.cue("ready")
+
+func confirm_hit(finished: bool, cover: bool) -> void:
+	# A finishing blow takes priority over another pellet in the same burst.
+	if finishing_hit and hit_time > .13:
 		return
-	
-	# Connect health signal
-	if player.has_signal("health_changed"):
-		player.health_changed.connect(_on_health_changed)
-	
-	# Get weapon manager
-	if player.has_node("Camera3D/WeaponManager"):
-		weapon_manager = player.get_node("Camera3D/WeaponManager")
-		weapon_manager.weapon_switched.connect(_on_weapon_switched)
-		weapon_manager.weapon_picked_up.connect(_on_weapon_picked_up)
-		_update_gun_slots()
-		_on_weapon_switched(weapon_manager.current_gun_index, weapon_manager.get_current_gun())
-	
-	# Initial update
-	if player.has_method("get_health"):
-		_on_health_changed(player.current_health, player.max_health)
+	finishing_hit = finished
+	hit_color = MINT if cover else (GOLD if finished else CREAM)
+	hit_time = .26 if finished else .15
+	canvas.queue_redraw()
+
+func _process(delta: float) -> void:
+	var gun := weapon_manager.get_current_gun()
+	if gun != previous_gun:
+		_observe(gun)
+	reload_progress = -1.
+	if gun and gun.is_reloading:
+		var remaining := gun.reload_remaining + gun._reload_delay
+		reload_total = maxf(reload_total,maxf(remaining,gun.reload_duration))
+		reload_progress = clampf(1.-remaining/maxf(.001,reload_total),0.,1.)
 	else:
-		_on_health_changed(player.current_health, player.max_health)
+		reload_total = 0.
+	hit_time = maxf(0.,hit_time-delta)
+	kick = maxf(0.,kick-delta*7.)
+	if player.current_health < previous_health:
+		trail_time += delta
+		if trail_time > .18:
+			previous_health = move_toward(previous_health,player.current_health,player.max_health*delta*.85)
+	else:
+		previous_health = player.current_health
+		trail_time = 0.
+	canvas.queue_redraw()
 
-func _on_health_changed(current: int, max_hp: int) -> void:
-	health_bar.max_value = max_hp
-	health_bar.value = current
-	health_label.text = "%d / %d" % [current, max_hp]
-	
-	# Color based on health
-	var fill: StyleBoxFlat = health_bar.get_theme_stylebox("fill") as StyleBoxFlat
-	if fill:
-		if current < max_hp * 0.25:
-			fill.bg_color = Color(0.9, 0.1, 0.1)  # Red
-		elif current < max_hp * 0.5:
-			fill.bg_color = Color(0.9, 0.6, 0.1)  # Orange
-		else:
-			fill.bg_color = Color(0.2, 0.8, 0.2)  # Green
+func _text(pos: Vector2, value: String, pixels: int, tint: Color, limit := -1, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	canvas.draw_string(font,pos,value,align,limit,pixels,tint)
 
-func _on_weapon_switched(index: int, gun: Gun) -> void:
-	if is_instance_valid(_observed_gun) and _observed_gun.ammo_changed.is_connected(_on_ammo_changed):
-		_observed_gun.ammo_changed.disconnect(_on_ammo_changed)
-	_observed_gun = gun
-	# Update slot highlights
-	for i in range(3):
-		var slot := gun_slots[i]
-		var style: StyleBoxFlat = slot.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-		if i == index:
-			style.border_color = Color(1.0, 0.8, 0.2)  # Gold highlight
-			style.bg_color = Color(0.2, 0.2, 0.15, 0.9)
-		else:
-			style.border_color = Color(0.5, 0.5, 0.5)
-			style.bg_color = Color(0.1, 0.1, 0.1, 0.8)
-		slot.add_theme_stylebox_override("panel", style)
-	
-	# Update ammo
+func _bar(at: Vector2, width: float, ratio: float, tint: Color, trail := 0.) -> void:
+	var end := at+Vector2.RIGHT*width
+	canvas.draw_line(at,end,TRACK,12.)
+	if trail > ratio:
+		canvas.draw_line(at,at.lerp(end,trail),PINK,12.)
+	if ratio > 0.:
+		canvas.draw_line(at,at.lerp(end,ratio),tint,12.)
+	for i in range(1,10):
+		var point := at.lerp(end,i*.1)
+		canvas.draw_line(point-Vector2.DOWN*6,point+Vector2.DOWN*6,KennelUI.INK,3.)
+
+func _paw(center: Vector2, color: Color) -> void:
+	for sign_x in [-1,1]:
+		canvas.draw_circle(center+Vector2(7*sign_x,-14),6.,color,true,-1.,true)
+		canvas.draw_circle(center+Vector2(18*sign_x,-4),5.,color,true,-1.,true)
+		canvas.draw_circle(center+Vector2(6*sign_x,10),8.,color,true,-1.,true)
+	canvas.draw_circle(center+Vector2.DOWN*5,10.,color,true,-1.,true)
+
+func _draw_hud() -> void:
+	var extent := canvas.size
+	var hp := clampf(float(player.current_health)/player.max_health,0.,1.)
+	var tint := PINK if hp <= .25 else (GOLD if hp <= .5 else MINT)
+	canvas.draw_style_box(panel,Rect2(28,26,408,86))
+	_paw(Vector2(72,69),tint)
+	_text(Vector2(113,63),"HEALTH",21,tint)
+	_text(Vector2(201,64),"%d / %d" % [player.current_health,player.max_health],28,CREAM,212,HORIZONTAL_ALIGNMENT_RIGHT)
+	_bar(Vector2(114,85),296,hp,tint,clampf(previous_health/player.max_health,0.,1.))
+	for i in weapon_manager.guns.size():
+		var pup := weapon_manager.guns[i]
+		var active := i == weapon_manager.current_gun_index
+		var at := Vector2(extent.x*.5-279+i*190,extent.y-(104 if active else 96))
+		canvas.draw_style_box(selected if active else panel,Rect2(at,Vector2(178,66)))
+		var color: Color = TYPES[pup.stats.gun_type] if pup and pup.stats else DIM
+		canvas.draw_circle(at+Vector2(28,33),16.,color,true,-1.,true)
+		_text(at+Vector2(12,41),str(i+1),22,KennelUI.INK,32,HORIZONTAL_ALIGNMENT_CENTER)
+		var title := "Empty"
+		if pup and pup.stats:
+			title = "Walkies" if pup.get_meta("on_walkies",false) else GunTypes.get_type_name(pup.stats.gun_type)
+		_text(at+Vector2(52,41),title,19,CREAM if active else DIM,122)
+	var gun := weapon_manager.get_current_gun()
 	if gun and gun.stats:
-		ammo_label.text = "%d / %d" % [gun.current_ammo, gun.get_magazine_size()]
-		if not gun.ammo_changed.is_connected(_on_ammo_changed):
-			gun.ammo_changed.connect(_on_ammo_changed)
+		var at := extent-Vector2(364,137)
+		canvas.draw_style_box(panel,Rect2(at,Vector2(336,109)))
+		var ammo := float(gun.current_ammo)/maxi(1,gun.get_magazine_size())
+		var color: Color = PINK if ammo < .2 else MINT
+		var title := gun.stats.gun_name.to_upper()
+		if gun.is_reloading:
+			title = "RELOADING   %.1f s" % (gun.reload_remaining+gun._reload_delay)
+			color = GOLD
+		_text(at+Vector2(21,32),title,20,color,294)
+		_text(at+Vector2(21,73),"%d / %d" % [gun.current_ammo,gun.get_magazine_size()],34,CREAM)
+		if ammo < .35 and not gun.is_reloading:
+			_text(at+Vector2(190,69),"R   RELOAD",19,PINK,124,HORIZONTAL_ALIGNMENT_RIGHT)
+		_bar(at+Vector2(23,89),290,reload_progress if gun.is_reloading else ammo,color)
+	if player.get_node("CrosshairUI").visible:
+		_reticle(extent*.5)
 
-func _on_weapon_picked_up(gun: Gun) -> void:
-	_update_gun_slots()
+func _stroke(a: Vector2,b: Vector2,tint: Color) -> void:
+	canvas.draw_line(a,b,Color(KennelUI.INK,tint.a),6.,true)
+	canvas.draw_line(a,b,tint,3.,true)
 
-func _update_gun_slots() -> void:
-	if not weapon_manager:
-		return
-	
-	for i in range(3):
-		if weapon_manager.guns[i]:
-			var gun_stats = weapon_manager.guns[i].stats
-			if gun_stats:
-				var type_short = GunTypes.get_type_name(gun_stats.gun_type).substr(0, 4)
-				gun_labels[i].text = str(i + 1) + ": " + type_short
-				gun_labels[i].add_theme_color_override("font_color", GunTypes.RARITY_COLORS[gun_stats.rarity])
-		else:
-			gun_labels[i].text = str(i + 1) + ": Empty"
-			gun_labels[i].remove_theme_color_override("font_color")
-
-func _on_ammo_changed(current: int, max_ammo: int) -> void:
-	ammo_label.text = "%d / %d" % [current, max_ammo]
-
-func _process(_delta: float) -> void:
-	# Update ammo from current gun
-	if weapon_manager:
-		var gun = weapon_manager.get_current_gun()
-		if gun and gun.stats:
-			ammo_label.text = "RELOAD %.1fs" % (gun.reload_remaining + gun._reload_delay) if gun.is_reloading else "%d / %d" % [gun.current_ammo, gun.get_magazine_size()]
-			ammo_label.add_theme_font_size_override("font_size", 18 if gun.is_reloading else 24)
+func _reticle(center: Vector2) -> void:
+	canvas.draw_circle(center,4.,KennelUI.INK,true,-1.,true)
+	canvas.draw_circle(center,2.4,CREAM,true,-1.,true)
+	for i in 4:
+		var ray := Vector2.RIGHT.rotated(i*PI*.5)
+		_stroke(center+ray*(8.+kick*6.),center+ray*(16.+kick*6.),CREAM)
+		if hit_time > 0.:
+			var diagonal := ray.rotated(PI*.25)
+			var reach := 31. if finishing_hit else 24.
+			_stroke(center+diagonal*13.,center+diagonal*reach,Color(hit_color,minf(hit_time*12.,1.)))
+	if reload_progress >= 0.:
+		canvas.draw_arc(center,31.,0.,TAU,64,Color("152438da"),6.,true)
+		canvas.draw_arc(center,31.,-PI*.5,TAU*reload_progress-PI*.5,64,GOLD,4.,true)
