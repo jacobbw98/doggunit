@@ -230,7 +230,7 @@ manifests and reproducible retargeting script live in the adjacent `source/`
 directory. Retargeting removes travel, mirrors generated lifting motion into
 an eating bow and returns to neutral at each end. Runtime playback follows each
 dog's reload time, moves imported breed heads and their mouth/glasses additions,
-and blends Mappo's original jaw animation. No inference runs during gameplay.
+and blends Mappo's embedded jaw animation. No inference runs during gameplay.
 
 UniMate's code is MIT licensed. The preview checkpoint is **CC BY-NC 4.0**;
 this pipeline uses it for the local playtest build. A commercial release needs
@@ -262,7 +262,21 @@ See [REVIEW_BUILD.md](REVIEW_BUILD.md) for controls, scope, verification, and su
 
 Combat locks seal paired doors while live enemies remain; locked doors retain their glow and unlocked doorway surfaces are completely transparent. Looking at a doorway highlights its already-explored destination yellow on the minimap; unvisited rooms stay hidden.
 
-**Mappo** is the mascot and default explosive starter. The same chunky low-poly 3D model appears in the title-screen portrait and first-person loadout, based on Jacob's dog photos. The Katamari-inspired Blender MCP revision has a longer torso and pyramid muzzle with a wider base, a nearly cubic head, much larger upright ears with sharp tips and a shorter, mostly uniform tail with a pointed tip. His amber-brown eyes sit slightly higher; the side overbite exposes four front incisors with the mouth closed while covering the canines until it opens. Three straight black whiskers extend from each side of his black muzzle. He has a black coat, tiny pale toe details and tapered legs with angled hind hocks, a dark-patched pink tongue, and a mint collar with blue heart tag. `assets/mascot/mappo.glb` has 1,574 triangles across a static body mesh and a separate lower jaw. Embedded `Mappo_Shoot` animation opens and closes the hinged jaw over 0.32 seconds in Godot; the tongue and lower teeth follow it. `GeneratedMascot.bark()` restarts the clip on every successful `Gun.fire()` call, including when idle breathing is disabled for the held weapon. Editable Blender source, authoring script, renders, and previous GLB backup are in `assets/mascot/source/` (excluded from Godot imports). Reusable scene: `scenes/mascot/mascot_dog.tscn`; normalization, matte materials, idle breathing, and shot playback: `scripts/mascot/generated_mascot.gd`. Animation uses node transforms without a skeletal rig. Provenance and reference history: `assets/mascot/source/generation.json`. The other starter pups retain their own visuals.
+**Mappo** uses the Sentinel design (07) in the title portrait and as the default explosive starter. His broad muzzle, amber eyes, upright ears, speckled socks and mint collar are modeled in Sculta. Both views load `assets/mascot/mappo.glb` through `scenes/mascot/mascot_dog.tscn`. The held version disables idle breathing. Successful shots restart the embedded 0.32-second `Mappo_Shoot` clip, which moves the chin and tongue with the jaw.
+
+### Editing Sentinel
+
+From the repository root, use Sculta 0.4.6 and Python 3 to rebuild the model. The older Blender files in the source directory document the previous design.
+
+```sh
+sculta eval --strict --scene --out /tmp/sentinel.glb assets/mascot/source/sentinel.sculta
+python3 assets/mascot/source/rig_sentinel.py /tmp/sentinel.glb
+godot --headless --import
+godot --headless --script tests/mappo_shoot_regression.gd
+godot --headless --script tests/dog_visual_regression.gd
+```
+
+The packing script combines the named parts into three vertex-colored meshes for the body, head and lower jaw. Keep the Sculta part names when editing. If the proportions change, adjust the hinge and anchors in the script. `HeadRoot` carries the mouth and glasses as spring collars extend. `CollarAnchor` and the rear paw emblem at `PinAnchor` remain on the body.
 
 ---
 ### Items and economy

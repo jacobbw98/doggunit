@@ -44,16 +44,20 @@ func _test_dog(stats: GunStats) -> void:
 	if stats.mascot_visual:
 		var mascot := gun.mascot_model
 		var jaw := mascot.find_child("Mappo_JawPivot", true, false) as Node3D
-		var body := mascot.find_child("Mappo_Katamari", true, false) as MeshInstance3D
+		var body := mascot.find_child("Mappo_Sentinel", true, false) as MeshInstance3D
 		var head := mascot.find_child("Mappo_HeadMesh", true, false) as MeshInstance3D
 		check(jaw != null and body != null and head != null, "Mappo has a separate head, jaw and body")
 		if not jaw or not body or not head:
 			gun.free()
 			return
+		var pin := mascot.find_child("PinAnchor", true, false) as Node3D
+		check(pin != null and pin.get_child_count() > 0, "Sentinel wears the rear paw emblem")
+		var pin_pose := pin.global_transform if pin else Transform3D.IDENTITY
 		var body_pose := body.global_transform
 		var jaw_offset := jaw.global_position - head.global_position
 		gun.springs = 3
 		gun.refresh_item_visuals()
+		check(pin != null and pin.global_transform.is_equal_approx(pin_pose), "Spring collars keep the emblem on the body")
 		check(body.global_transform.is_equal_approx(body_pose), "Mappo's tail and feet stay put")
 		check((jaw.global_position - head.global_position).is_equal_approx(jaw_offset), "The jaw rises with the face")
 		check(body.get_active_material(0) is StandardMaterial3D, "Spring collars keep the matte coat")

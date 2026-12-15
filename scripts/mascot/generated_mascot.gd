@@ -27,6 +27,7 @@ var _shoot_player: AnimationPlayer
 var _shoot_animation: StringName
 var _neck_extension := 0.0
 var _head_root: Node3D
+var _collar_pivot := Vector3.ZERO
 const SHOOT_ANIMATION := "Mappo_Shoot"
 
 
@@ -80,13 +81,15 @@ func rebuild_model() -> void:
 	normalized_bounds = placement.transform * source_bounds
 	_head_root = imported_model.find_child("HeadRoot", true, false) as Node3D
 	set_neck_extension(_neck_extension)
-	if _head_root:
+	var collar := imported_model.find_child("CollarAnchor", true, false) as Node3D
+	_collar_pivot = collar.position if collar else Vector3.ZERO
+	var pin_mount := imported_model.find_child("PinAnchor", true, false) as Node3D
+	if pin_mount:
 		# Enamel pin at the back of the mint collar, in imported model units.
 		var pin := preload("res://assets/campaign/paw.glb").instantiate()
-		imported_model.add_child(pin)
+		pin_mount.add_child(pin)
 		pin.rotation.y = PI
-		pin.scale = Vector3.ONE * .093
-		pin.position = Vector3(0,.793,.007)
+		pin.scale = Vector3.ONE * .19
 
 
 func _soften_materials(node: Node) -> void:
@@ -160,7 +163,7 @@ func _process(delta: float) -> void:
 		# Rotate around the collar while keeping the jaw and face markers together.
 		var tilt := sin(_time * 1.35) * maxf(0.,sin(_time * .84)) * .115 * idle
 		_head_root.rotation.z = tilt
-		var pivot := Vector3(0,.75,-.23)
+		var pivot := _collar_pivot
 		_head_root.position = Vector3.UP * _neck_extension / normalization_scale + pivot - _head_root.basis * pivot
 
 # The jaw pivot and face anchors share this rigid root. Moving it preserves
