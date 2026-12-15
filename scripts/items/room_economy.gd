@@ -21,7 +21,7 @@ static func populate_room(run: Node, room: Node3D) -> void:
 			_populate_arcade(run,room)
 
 static func _populate_arcade(run: Node, room: Node3D) -> void:
-	var offsets: Array[float] = [0.,-5.,5.,10.]
+	var offsets: Array[float] = [0.,-5.,5.,-11.,11.,16.]
 	var anchor := _commerce_direction(run,room,offsets)
 	var entry := _entry_direction(run,room)
 	var right := _arcade_axis(entry,anchor)
@@ -30,12 +30,16 @@ static func _populate_arcade(run: Node, room: Node3D) -> void:
 	room.add_child(velvet)
 	for i in offsets.size():
 		var actor: Node3D = velvet
-		if i < 3:
+		if i < 5:
 			if i == 0:
 				actor = SlotMachine.new()
-			else:
+			elif i < 3:
 				actor = preload("res://scripts/items/arcade.gd").new()
 				actor.timing = i == 1
+			else:
+				actor = preload("res://scripts/items/prize_game.gd").new()
+				actor.claw = i == 4
+			if i > 0:
 				actor.stake = 5 * int(pow(2,maxi(0,int(run.current_floor)-1)))
 			actor.configure(run,room)
 			room.add_child(actor)

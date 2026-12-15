@@ -68,6 +68,37 @@ func _run() -> void:
 			if actor.timing: timing = actor
 			else: bank = actor
 	check(room.get_node("Velvet").model.get_child(0).scene_file_path.ends_with("velvet.glb"),"Real bouncer mesh")
+	check(get_nodes_in_group("casino_cabinets").size()==5,"Five cabinets in the arcade")
+	for id in ["BigSpin","ClawGame"]:
+		var game = room.get_node(id)
+		stand(game)
+		check(ui._find_interactable(true)==game,"Can target "+id)
+		var awards := 0
+		for roll in 100:
+			run.add_bones(game.stake)
+			var initial: int = run.bones
+			var before := get_nodes_in_group("item_pedestals")
+			check(game.interact(run),id+" paid start")
+			game.pending_roll = roll
+			if game.claw:
+				game._process(.58)
+				check(game.interact(run),"Free second press drops the claw")
+			check(not game.interact(run) and run.bones == initial-game.stake,"Single charge")
+			game._process(2.5)
+			game._process(3.)
+			var stock := get_nodes_in_group("item_pedestals")
+			var added := stock.size()-before.size()
+			awards += added
+			check(added == (1 if roll==0 else 0),id+" roll "+str(roll))
+			if added:
+				var prize = stock.filter(func(p): return p not in before)[0]
+				check(prize.room == room and prize.price == 0 and prize.choice_token.is_empty(),"One free independent prize")
+				prize.retire()
+			elif game.claw or roll <= 30:
+				check(run.bones==initial+game.stake+2,"Double Dip adds two to payout")
+			else:
+				check(run.bones==initial-game.stake,"No payout on a miss")
+		check(awards==1,id+" gives exactly one item per 100 distinct rolls")
 	stand(timing)
 	var balance: int = run.bones
 	check(ui._find_interactable(true) == timing and timing.interact(run) and run.wagered,"Timing game reachable and wager marked")

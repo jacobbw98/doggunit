@@ -7,6 +7,8 @@ New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
 $suites = @(
     'test_world_generation',
     'plush_regression',
+    'cover_navigation_regression',
+    'item_pairs_regression',
     'campaign_regression',
     'arcade_regression',
     'dog_visual_regression',

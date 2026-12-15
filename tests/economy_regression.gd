@@ -256,10 +256,10 @@ func _test_bones() -> void:
 	enemy.queue_free()
 
 func _test_slot() -> void:
-	var frequencies := [0, 0, 0, 0]
+	var frequencies := [0, 0, 0]
 	for roll in range(100):
 		frequencies[SlotMachine.outcome_for_roll(roll)] += 1
-	check(frequencies == [1, 20, 30, 49], "The slot table has exactly 1% explosion, 20% item, 30% bones and 49% nothing")
+	check(frequencies == [1, 30, 69], "The slot table has exactly 1% explosion, 30% bones and 69% nothing")
 	var ordinary := SlotMachine.new()
 	ordinary.configure(run, room)
 	room.add_child(ordinary)
@@ -267,14 +267,10 @@ func _test_slot() -> void:
 	RoomEconomy.place_on_surface(ordinary, room, Vector3.DOWN, Vector3(0, -1, -0.1).normalized())
 	run.player.global_position = ordinary.global_position + ordinary.global_basis.y * 0.8
 	run.bones = 20
-	check(ordinary.interact(run), "An ordinary machine starts an item-winning spin")
+	check(ordinary.interact(run), "An ordinary machine starts a spin")
 	ordinary.pending_roll = 20
 	ordinary.resolve_spin()
-	var winnings := _stocks(room)
-	check(winnings.size() == 1 and winnings[0].price == 0, "Item-winning spins create one free world pedestal")
-	if not winnings.is_empty():
-		check(winnings[0].global_position.distance_to(ordinary.global_position) < 3.0, "Slot items appear beside the winning machine")
-		winnings[0].retire()
+	check(_stocks(room).is_empty() and ordinary.last_outcome == SlotMachine.Outcome.NOTHING, "Old item rolls leave no pedestal")
 	check(ordinary.interact(run), "A completed spin allows the machine to be used again")
 	ordinary.pending_roll = 35
 	ordinary.resolve_spin()

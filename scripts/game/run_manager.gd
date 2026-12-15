@@ -454,21 +454,27 @@ func acquire_item(item: Dictionary) -> bool:
 func add_modifier(modifier: Dictionary) -> void:
 	acquire_item(modifier)
 
-func _apply_player_modifiers() -> void:
+func _apply_player_modifiers(switching := false) -> void:
 	if not is_instance_valid(player):
 		return
 	player.walk_speed = _base_player_stats.get("walk", 8.0) * get_stat_multiplier("speed", -1)
 	player.jump_velocity = _base_player_stats.get("jump", 9.0) * get_stat_multiplier("jump", -1)
 	var old_health: int = player.max_health
 	player.max_health = roundi((int(_base_player_stats.get("health", 100)) + get_stat_bonus("health")) * get_stat_multiplier("health"))
-	player.heal(maxi(0, player.max_health - old_health))
+	# Swapping the Cubensis dog while holding Amanita changes capacity, not
+	# the fraction of life remaining. Repeated switching must never refill HP.
+	if switching and old_health != player.max_health and player.current_health > 0:
+		player.current_health = maxi(1,roundi(float(player.current_health)*player.max_health/old_health))
+		player.health_changed.emit(player.current_health,player.max_health)
+	else:
+		player.heal(maxi(0, player.max_health - old_health))
 	var size_factor := get_player_all_stats_factor()
 	player.set_size_multiplier(size_factor)
 	for stat in ["acceleration", "deceleration", "air_acceleration", "air_deceleration"]:
 		player.set(stat, float(_base_player_stats.get(stat, player.get(stat))) * size_factor)
 
 func _on_stat_dog_changed(_index: int, _gun: Gun) -> void:
-	_apply_player_modifiers()
+	_apply_player_modifiers(true)
 
 func get_all_stats_factor(gun_id: int = -1) -> float:
 	# Amanita affects the player and every dog; Cubensis affects its bound dog.

@@ -1,5 +1,8 @@
 extends CharacterBody3D
 
+const CoverSteering = preload("res://scripts/enemies/cover_steering.gd")
+var steering := CoverSteering.new()
+
 signal defeated
 var player: CharacterBody3D
 var planet: Node3D
@@ -139,13 +142,18 @@ func _physics_process(delta: float) -> void:
 	cooldown -= delta
 	hit_frame = maxf(0.,hit_frame-delta)
 	var squash := .31 if hit_frame > .10 else (-.12 if hit_frame > 0. else 0.)
+	var shielded := CoverSteering.blocked(self,global_position+up*size,player.global_position)
+	var route := aim
+	if dash <= 0 and windup <= 0 and (shielded or offset.length() >= reach):
+		var clearance := size*(1.85 if planet else 1.04)
+		route = steering.steer(self,aim,size,clearance,offset.length(),delta)
 	if dash > 0:
 		dash -= delta
 		if dash <= 0 and boss_phase == 2:
 			_slam()
 		aim = heading.slide(up).normalized()
 		pace = 13.0 + boss_phase * 2.0
-		if not landed and offset.length() < reach:
+		if not landed and not shielded and offset.length() < reach:
 			player.take_damage(13 if boss else 7)
 			landed = true
 	elif windup > 0:
@@ -157,11 +165,13 @@ func _physics_process(delta: float) -> void:
 			dash = 0.39 if boss else 0.31
 			landed = false
 			cooldown = 2.1 if boss_phase == 1 else 1.8
-	elif cooldown <= 0 and offset.length() < reach + (7 if boss else 3.5):
+	elif not shielded and route == aim and cooldown <= 0 and offset.length() < reach + (7 if boss else 3.5):
 		windup = (.8 if boss_phase == 1 else .56) if boss else .48
 		heading = aim
-	elif offset.length() < reach:
+	elif not shielded and offset.length() < reach:
 		pace = 0
+	else:
+		aim = route
 	if not aim.is_zero_approx():
 		global_basis = Basis.looking_at(aim, up)
 	velocity = aim * pace + impulse.slide(up)

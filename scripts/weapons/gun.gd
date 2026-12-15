@@ -442,7 +442,7 @@ func get_display_info() -> Dictionary:
 	
 	return {
 		"name": stats.get_display_name(),
-		"ammo": "%d / %d" % [current_ammo, stats.max_ammo],
+		"ammo": "%d / %d" % [current_ammo, get_magazine_size()],
 		"type": GunTypes.get_type_name(stats.gun_type),
 		"rarity": GunTypes.get_rarity_name(stats.rarity),
 		"rarity_color": GunTypes.RARITY_COLORS[stats.rarity]

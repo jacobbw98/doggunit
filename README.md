@@ -8,4 +8,4 @@ The [Plush Toy campaign](PROJECT_WIKI.md#plush-toy) adds a beach on floor 3, thr
 
 See the [project wiki](PROJECT_WIKI.md#five-floor-campaign) for controls, route details, Sculta model sources and testing. Backtick or **F1** opens the [debug console](PROJECT_WIKI.md#debug-console).
 
-[Arcade rules and playtest results](PROJECT_WIKI.md#velvets-arcade) · [20 optional style scenes](scenes/art_lab) · [Recording checklist](SOUND_EFFECTS.md) · [Item catalog](data/ITEM_CATALOG.md)
+[Cover and item tests](PROJECT_WIKI.md#cover-and-item-checks) · [Arcade rules](PROJECT_WIKI.md#velvets-arcade) · [20 optional style scenes](scenes/art_lab) · [Recording checklist](SOUND_EFFECTS.md) · [Item catalog](data/ITEM_CATALOG.md)

@@ -9,14 +9,13 @@ const DISPLAY_SCALE: float = MODEL_HEIGHT / 2.1
 # Positions on the original 1.6 m model, just in front of its raised symbols.
 const REEL_CENTER := Vector3(-0.0773, 0.934, -0.34) * (MODEL_HEIGHT / 1.6)
 const REEL_SPACING := 0.1924 * (MODEL_HEIGHT / 1.6)
-enum Outcome { JACKPOT, ITEM, BONES, NOTHING }
+enum Outcome { JACKPOT, BONES, NOTHING }
 var spinning: bool = false
 var spin_remaining: float = 0.0
 var pending_roll: int = -1
 var last_outcome: int = -1
 var _reels: Array[Label3D] = []
 var _time: float = 0.0
-var _item_rewards: int = 0
 
 func _ready() -> void:
 	super._ready()
@@ -50,8 +49,6 @@ func requires_interaction() -> bool:
 static func outcome_for_roll(roll: int) -> Outcome:
 	if roll == 0:
 		return Outcome.JACKPOT
-	if roll >= 1 and roll <= 20:
-		return Outcome.ITEM
 	if roll >= 21 and roll <= 50:
 		return Outcome.BONES
 	return Outcome.NOTHING
@@ -103,19 +100,6 @@ func resolve_spin() -> void:
 				reel.visible = false
 			_label.text = "JACKPOT! +%d BONES\nMachine destroyed" % (100 + bonus())
 			_explode()
-		Outcome.ITEM:
-			var rewards := RoomEconomy.spawn_reward(run, room, 1, false)
-			if not rewards.is_empty():
-				# Put winnings beside the machine, even if the player walked away.
-				var outward := (global_position - room.global_position).normalized()
-				var side := global_basis.x * (2.4 + (_item_rewards / 2) * 1.1)
-				if _item_rewards % 2 == 1:
-					side = -side
-				var direction := (outward + side / float(room.get("radius"))).normalized()
-				RoomEconomy.place_on_surface(rewards[0], room, direction, outward - global_basis.z * 0.1)
-				_item_rewards += 1
-			_label.text = "YOU WON AN ITEM!\n3 bones per spin"
-			_set_reels("★")
 		Outcome.BONES:
 			var payout := 5 if RoomEconomy._rng(run).randi_range(0, 1) == 0 else 10
 			payout += bonus()

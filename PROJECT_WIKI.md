@@ -51,7 +51,7 @@ Level 3 wraps sand, turquoise shallows and foam around the inside of each sphere
 
 Scenery uses the triangles of the grounded model at rest. Wind and impact motion are visual. Projectiles stop at cover, including the shot that breaks it. Splash checks for intervening cover before damage. Broken props stay gone for the rest of that floor. Background clouds, walkable surfaces, portals and progression objects stay intact. Arcade cabinets retain their own damage and ejection rules.
 
-The nine [Sculta sources](assets/coast/source) rebuild with the same CLI as the campaign assets. For example, run `sculta eval --strict --scene --out assets/coast/palm.glb assets/coast/source/palm.sculta` and reimport in Godot. Adjust durability in [breakable.gd](scripts/level/breakable.gd). Run `godot --headless --script tests/plush_regression.gd` to check cover, splash protection, expressions and audio response.
+The nine [coast Sculta sources](assets/coast/source) rebuild with the same CLI as the campaign assets. For example, run `sculta eval --strict --scene --out assets/coast/palm.glb assets/coast/source/palm.sculta` and reimport in Godot. Adjust durability in [breakable.gd](scripts/level/breakable.gd). Run `godot --headless --script tests/plush_regression.gd` to check cover, splash protection, expressions and audio response.
 
 ### Music and wind
 
@@ -73,13 +73,17 @@ Every interior floor has one gambling room. In a campaign walk, **pay for one ga
 
 Shop prices are the catalog base multiplied by 2 to the power of the displayed floor minus one. For a 15-bone base, the campaign shops cost **60, 120 and 240** on floors 3, 4 and 5. This also applies to shop keys and bombs. Free drops and returned active items stay free.
 
+**Only Big Spin and Puppy Claw drop items. Each paid play has a 1% item chance.** A win places a free pedestal in front of the machine. Walk over to collect it. The game draws from the usual weighted item pool. An ordinary bone payout never includes an item.
+
 | Cabinet | Play | Outcome |
 | --- | --- | --- |
-| Bone Jackpot | Press F to spend 3 bones | 49% miss, 30% return 5 or 10 bones, 20% item, 1% exploding 100-bone jackpot |
-| Fetch Fever | Press F to start and F again to stop the yellow marker in green within three seconds | Triple the stake on a hit. A miss or timeout loses the stake |
-| Biscuit Bank | F takes the first risk. Each further F risks the entire pot. E banks it while targeting this cabinet | Each roll has a 2 in 3 chance to double the pot. Four consecutive wins bank 16× automatically. Leaving the room forfeits an open pot |
+| Bone Jackpot | Press F to spend 3 bones | 69% miss, 30% return 5 or 10 bones, 1% exploding 100-bone jackpot |
+| Fetch Fever | F to start and F again to stop the yellow marker in green within three seconds | Triple the stake on a hit. A miss or timeout loses the stake |
+| Biscuit Bank | F takes the first risk. Each further F risks the entire pot. E banks it while targeting this cabinet | 2 in 3 chance to double the pot, 1 in 3 to lose it. Four consecutive wins bank 16× automatically. Leaving the room forfeits an open pot |
+| Big Spin | F spins the giant wheel | 1% gold item, 30% mint double-stake payout, 69% miss |
+| Puppy Claw | F starts the claw. F again drops it over the green pup within four seconds | 1% item rolled at payment. On other rolls, landing over green returns twice the stake. A missed grab or timeout pays no bones |
 
-The two new games cost 5, 10 and 20 bones on campaign floors 3, 4 and 5. All cabinets have 80 HP. Direct hits and bomb blasts cause damage. Breaking any cabinet, including by winning the slots jackpot, makes Velvet throw you into an adjacent room. The fox favors your entrance. You keep the payout and can return to use surviving machines. The ruined cabinet remains broken until the next floor.
+The claw timing controls the bone reward. A second press never costs extra or rolls a second item chance. Double Dip adds two bones per copy to a bone payout and leaves the item odds unchanged. The four games besides Bone Jackpot cost 5, 10 and 20 bones on campaign floors 3, 4 and 5 respectively. All cabinets have 80 HP. Direct hits and bomb blasts cause damage. Breaking any cabinet, including by winning the slots jackpot, makes Velvet throw you into an adjacent room. The fox favors your entrance. You keep the payout and can return to use surviving machines. The ruined cabinet remains broken until the next floor.
 
 ## Art lab and recording
 
@@ -101,6 +105,27 @@ The opening was exercised through ordinary input events at 60 physics ticks per 
 | 20260929 | No dodging | 63.4 s | 73 | 41 |
 
 The changes give large beetles more staying power, move crabs into range sooner and give the king a longer tell and shorter charge. Reversing direction brakes faster, releasing a slide sheds residual speed sooner and air steering is stronger. Outdoor rings accept approaches from either side. The separate scripted campaign and arcade regression suites set up specific states for coverage.
+
+### Cover and item checks
+
+Enemies steer around intact scenery on the local walking surface. A locked-room encounter alerts enemies even if they start behind a hut. Ranged enemies seek a clear shot before holding their distance. Beetles and crabs check for cover before charging and before applying contact damage. King Click accounts for his claw span while approaching, then uses his normal reach when already beside the player.
+
+| Godot 4.8 seed | Input-driven time from start through beach alpha | Beach alpha |
+| --- | ---: | --- |
+| 20260929 | 103.5 s | Defeated |
+| 31 | 124.6 s | Defeated |
+| 73921 | 107.6 s | Defeated |
+
+The driver used assisted aim and navigation, regular ammo and normal damage. These runs stopped at the floor 3 boss clear, before the optional exit wager. Ten additional layouts tested eight enemy approaches each with the obstacles left intact. The first reproduction on seed 41 stalled seven of eight actors. All 80 varied approaches passed after the fix.
+
+Run the following after importing the project.
+
+- [Cover navigation](tests/cover_navigation_regression.gd) checks a Jellybug, a crab, King Click and all five interior archetypes. Run with `godot --headless --fixed-fps 60 --script tests/cover_navigation_regression.gd`.
+- [Arcade](tests/arcade_regression.gd) checks both prize machines against all 100 roll values, charges, payouts and reach. [Economy](tests/economy_regression.gd) checks the full slot table, linked items and purchases.
+- [Item pairs](tests/item_pairs_regression.gd) checks the 28 pickups and all 784 ordered pairs including duplicates. It verifies stat calculations, passive ownership and active-slot replacement. A separate nine-item volley checks eight final-round projectiles, damage, speed, homing, bounce and a 168-round reload.
+- The other item suites exercise active abilities, cooldowns, purchases, swaps, damage, healing, bone collection, swarm splitting, homing, ricochets, instant shots and portal transfers. The pair matrix checks pickup state and derived stats. It does not simulate every possible combat event for each pair.
+
+Switching between pups with Amanita and Cubensis now scales current HP with maximum HP. Walkies retains its initial targeting radius if the active slot changes. The ammo readout uses the expanded magazine.
 
 ### How the stages fit together
 
@@ -242,7 +267,7 @@ Combat locks seal paired doors while live enemies remain; locked doors retain th
 
 Room rewards use physical pedestals during play. Free items are collected automatically by walking near the pedestal; item rooms contain two linked choices, so collecting one removes the other. Combat/special/secret rooms award one pedestal. Item descriptions and ownership appear beneath the top-right map when nearby. Shops contain 1–3 items or bomb/key consumables, all priced at 15 bones and purchased with F. Mildred sits on three stacked cardboard boxes at dog-gun height and turns her body/head to watch the currently equipped dog throughout the shop visit. Shop stock, Mildred, and slot machines leave at least a 10-metre corridor beyond all portal openings and their model footprints; commerce starts at least 14 metres along the curved floor from entry. Her white calico coat, gray/orange patches, green eyes, pink nose, and fluffy tail follow the supplied photos. `assets/items/` contains 23 native low-poly GLBs authored through Blender MCP: the 13 items, two consumables, four bone shapes, pedestal, slot machine, counter, and Mildred. The cardboard stack is built from native meshes. Editable source and provenance are in `assets/items/source/`; private photos stay outside the project.
 
-Enemies burst larger, softly glowing bone pickups outward for 1.15 seconds before attraction begins. Four shape variants are aesthetic only; white bones are worth 1, silver 5, and gold 10. Base payouts are 1–3 for grunt/rusher, 3–6 for sniper, 5–9 for brute, and 20–35 for boss; health tiers can increase payouts, with later-floor scaling of 1.0/1.3/1.6. Native and externally spawned enemies receive death hooks immediately, including a kill in their spawn frame. Drops and interactions respect their owning room and W layer. Slot spins cost 3 bones: 49% nothing, 20% an item pedestal, 30% a 5- or 10-bone payout, and 1% an explosion that destroys the machine and credits 100 bones.
+Enemies burst larger, softly glowing bone pickups outward for 1.15 seconds before attraction begins. Four shape variants are aesthetic only; white bones are worth 1, silver 5, and gold 10. Base payouts are 1–3 for grunt/rusher, 3–6 for sniper, 5–9 for brute, and 20–35 for boss; health tiers can increase payouts, with later-floor scaling of 1.0/1.3/1.6. Native and externally spawned enemies receive death hooks immediately, including a kill in their spawn frame. Drops and interactions respect their owning room and W layer. Slot spins cost 3 bones: 69% nothing, 30% a 5- or 10-bone payout, and 1% an explosion that destroys the machine and credits 100 bones.
 
 **F** buys shop items, spins slots, or leaves a cleared boss room; walk near free items to collect them. **E** activates the equipped item; **G** throws a bomb; **Q** toggles sniffing. Bombs fuse for 1.8 seconds, deal 85 explosive damage within 5 units with 55% linear distance falloff, and deal 20 damage to a player within 3 units. Keys open locked rooms. The HUD and pause inventory show bones, bombs, keys, active readiness, and passive ownership. Boss death leaves gameplay running so drops can be collected before choosing F to advance or finish. Collected inventory persists between floors and resets with a new run; world drops are cleared when regenerating a floor.
 
@@ -557,6 +582,7 @@ initial_w = 0.0
 
 | Date | Version | Changes |
 |------|---------|---------|
+| 2026-12-14 | Arcade and enemy navigation | Big Spin, Puppy Claw, 1% item odds, cover navigation and pairwise item tests |
 | 2026-12-14 | Plush Toy | Beach, breakable scenery, five tracks, mix-driven wind and cartoon impacts |
 | 2026-12-14 | Arcade | Two new games, Velvet, shop scaling, six items, movement tuning and art lab |
 | 2026-12-13 | Campaign | Burrow, Sphere Soup, King Click, ink shading and responsive movement |

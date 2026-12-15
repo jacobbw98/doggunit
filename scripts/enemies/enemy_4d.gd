@@ -3,6 +3,9 @@
 class_name Enemy4D
 extends CharacterBody3D
 
+const CoverSteering = preload("res://scripts/enemies/cover_steering.gd")
+var steering := CoverSteering.new()
+
 const DOG_SADDLE := preload("res://assets/enemies/dog_saddle.glb")
 
 signal died(enemy: Enemy4D)
@@ -1006,7 +1009,9 @@ func _state_searching(delta: float) -> void:
 	velocity = up_direction * velocity.dot(up_direction)
 	if surface_walker:
 		surface_walker.set_input(Vector3.ZERO)
-	if aggro_enabled and is_instance_valid(target) and _can_see_target():
+	# A locked encounter starts alert even when the spawn is behind a prop.
+	var alerted := has_meta("encounter_room") and _can_attack_same_slice()
+	if aggro_enabled and is_instance_valid(target) and (alerted or _can_see_target()):
 		current_state = State.CHASING
 
 func set_aggro_enabled(enabled: bool) -> void:
@@ -1030,6 +1035,9 @@ func _desired_chase_direction(surface_up: Vector3) -> Vector3:
 		fire_cooldown = fire_rate
 	if _attack_windup > 0.0:
 		return Vector3.ZERO
+	# Reposition before applying stand-off ranges when cover blocks the lane.
+	if CoverSteering.blocked(self,global_position+surface_up*_body_height*.6,target.global_position+target.global_basis.y*.8):
+		return direction
 	# Watchdogs retreat to a shooting lane; tanks and bosses keep room to dodge.
 	var distance: float = offset.length()
 	if archetype == Archetype.SNIPER:
@@ -1043,9 +1051,11 @@ func _desired_chase_direction(surface_up: Vector3) -> Vector3:
 		return Vector3.ZERO
 	return direction
 
-func _state_chasing_3d(_delta: float) -> void:
+func _state_chasing_3d(delta: float) -> void:
 	var surface_up: Vector3 = up_direction.normalized()
 	var direction := _desired_chase_direction(surface_up)
+	if not direction.is_zero_approx():
+		direction = steering.steer(self,direction,_body_height*.5,_body_radius+.23,global_position.distance_to(target.global_position),delta)
 	velocity = direction * move_speed + surface_up * velocity.dot(surface_up)
 	if surface_walker:
 		surface_walker.set_input(Vector3.ZERO)

@@ -2,6 +2,7 @@ extends Node3D
 
 var run: RunManager
 var gun: Gun
+var target_radius: float
 var remaining: float
 var _finished := false
 
@@ -9,6 +10,7 @@ func configure(owner_run: RunManager, walking_gun: Gun, duration: float) -> void
 	run = owner_run
 	gun = walking_gun
 	remaining = duration
+	target_radius = float(run.active_item.get("radius", 15.0))
 
 func _ready() -> void:
 	name = "WalkiesCompanion"
@@ -32,7 +34,7 @@ func _process(delta: float) -> void:
 		own_dir = player_dir
 	var up := -own_dir
 	var target: Enemy4D
-	var nearest := float(run.active_item.get("radius", 15.0))
+	var nearest := target_radius
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not enemy is Enemy4D or enemy._dead or run._get_enemy_room_id(enemy) != run.current_room_id:
 			continue
