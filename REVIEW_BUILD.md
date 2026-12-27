@@ -65,7 +65,14 @@ This is a playable foundation for balancing and content expansion. The boss is o
 
 ## Validation
 
-Run `./tests/run_checks.ps1 -GodotPath <path-to-Godot-console.exe>` from PowerShell. All 17 suites pass. The checks cover:
+The suite list lives in `tests/run_checks.ps1` (`$suites`, currently 33 entries). Two runners share that list and order:
+
+- Windows PowerShell: `./tests/run_checks.ps1 -GodotPath <path-to-Godot-console.exe>`, defaulting to `godot` on PATH.
+- Linux bash: `tests/run_checks.sh [path-to-godot]`, also honouring `$GODOT`. The bash port reads the suite order from the PowerShell list, so both runners check the same suites.
+
+A fresh clone needs one import pass before any suite runs: give the Godot binary `--headless --import` once from the repository root. Without it every suite fails to parse the custom types (`Vector4D`, `WeaponManager`, `SurfaceWalker4D`, `GunTypes`). The bash runner performs this import step first by itself; the PowerShell runner does not, so run the import pass manually before using it.
+
+Pass totals: all 33 suites passed in the full headless run on 26 December (Godot 4.5 via `tests/run_checks.sh`); after the slide-key hints fix (0061478), the three relevant suites were rerun and passed again. The checks cover:
 
 - 120 generation seeds across three layouts, reachability, adjoining doors, co-visible overlap prevention, deterministic decoration placement, and nine GLBs on six surface axes.
 - Hidden-door reveal, W-only traversal, floor reset, and cleanup.
