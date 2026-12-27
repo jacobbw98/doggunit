@@ -34,28 +34,69 @@ func verify() -> void:
 		else:
 			check(run.get_item_count(id,gun.get_instance_id()) > 0,"passive retained")
 	check(run.active_item.get("id","")==active,"active slot")
-	var dog := pow(2.,n("aminita")+n("cubensis"))
-	var body := dog if n("aminita") else 1.
+	var all_extra := 1.0
+	var mults := {"health": 1.0, "speed": 1.0, "jump": 1.0, "damage": 1.0, "fire_rate": 1.0, "projectile_speed": 1.0}
+	var health_add := 0.0
+	var ammo_mag_add := 0
+	var ammo_cur_add := 0
+	var extra_shots := 0
+	var last_bite := 0.0
+	var heal_kill := 0
+	var heal_clear := 0
+	var crit_add := 0.0
+	var crit_copies := 0
+	for id in ids:
+		var it := PetItems.find_item(id)
+		var st := str(it.get("stat", ""))
+		var dst := str(it.get("down_stat", ""))
+		if st == "all" and id not in ["aminita", "cubensis"]:
+			all_extra *= float(it.get("multiplier", 1.0))
+		if st in mults and id != "flesh":
+			mults[st] *= float(it.get("multiplier", 1.0))
+		if dst in mults:
+			mults[dst] *= float(it.get("down_multiplier", 1.0))
+		if st == "health":
+			health_add += float(it.get("amount", 0.0))
+		elif st == "ammo":
+			ammo_mag_add += int(it.get("amount", 0))
+			ammo_cur_add += int(it.get("amount", 0))
+		elif st == "extra_shots":
+			extra_shots += int(it.get("amount", 0))
+		elif st == "last_bite":
+			last_bite += float(it.get("amount", 0.0))
+		elif st == "heal_on_kill":
+			heal_kill += int(it.get("amount", 0))
+		elif st == "heal_clear":
+			heal_clear += int(it.get("amount", 0))
+		elif st == "crit_chance":
+			crit_add += float(it.get("amount", 0.0)) * pow(0.99, crit_copies)
+			crit_copies += 1
+		if dst == "ammo":
+			ammo_mag_add += int(it.get("down_amount", 0))
+	var dog := pow(2.,n("aminita")+n("cubensis"))*all_extra
+	var body := (pow(2.,n("aminita")+n("cubensis")) if n("aminita") else 1.)*all_extra
 	var tofu := n("tofu")
-	var health := 100+25*n("cone")+50*tofu+5*tofu*(tofu-1)
-	check(player.max_health == roundi(health*(1.+.1*n("flesh"))*body),"health")
-	check(player.size_multiplier==body,"size")
-	check(is_equal_approx(player.walk_speed,run._base_player_stats.walk*pow(1.12,n("zoomies"))*body),"speed")
-	check(is_equal_approx(player.jump_velocity,run._base_player_stats.jump*pow(1.15,n("spring"))*body),"jump")
-	var damage: float = gun.stats.get_scaled_damage()*dog*pow(1.5,n("biscuit"))
+	var health := 100.0+health_add+5.0*tofu*(tofu-1)
+	check(player.max_health == roundi(health*(mults["health"]*(1.+.1*n("flesh"))*body)),"health")
+	check(is_equal_approx(player.size_multiplier,body),"size")
+	check(is_equal_approx(player.walk_speed,run._base_player_stats.walk*mults["speed"]*body),"speed")
+	check(is_equal_approx(player.jump_velocity,run._base_player_stats.jump*mults["jump"]*body),"jump")
+	var damage: float = gun.stats.get_scaled_damage()*dog*mults["damage"]
 	check(is_equal_approx(run.get_current_damage(),damage),"damage")
 	check(is_equal_approx(run.get_bone_damage(),damage*.4*n("magnet")),"spikes")
-	check(is_equal_approx(gun.get_shot_interval(),gun.stats.fire_rate*pow(.82,n("squeaker"))/dog),"interval")
+	check(is_equal_approx(gun.get_shot_interval(),gun.stats.fire_rate*mults["fire_rate"]/dog),"interval")
 	check(is_equal_approx(gun.get_reload_seconds(),gun.stats.get_reload_seconds()/dog),"reload")
-	check(gun.get_magazine_size()==(gun.stats.max_ammo+12*n("bowl"))*dog and gun.current_ammo==10+12*n("bowl"),"magazine")
+	var exp_mag := maxi(1, roundi((gun.stats.max_ammo + ammo_mag_add) * dog))
+	var exp_cur := mini(exp_mag, 10 + ammo_cur_add)
+	check(gun.get_magazine_size()==exp_mag and gun.current_ammo==exp_cur,"magazine")
 	check(gun.get_display_info().ammo=="%d / %d" % [gun.current_ammo,gun.get_magazine_size()],"magazine display")
-	var crit: float = gun.stats.get_scaled_crit_chance()+.1*n("tag")-(.001 if n("tag")==2 else 0.)
+	var crit: float = gun.stats.get_scaled_crit_chance()+crit_add
 	check(is_equal_approx(gun.get_crit_chance(),crit*dog),"critical chance")
-	check(gun._bonus("extra_shots")==n("tennis"),"extra shots")
-	check(is_equal_approx(gun._bonus("last_bite"),.9*n("last_bite")),"last round")
-	check(is_equal_approx(gun._multiplier("projectile_speed"),dog*pow(1.3,n("flagella"))),"shot speed")
-	check(run.get_stat_bonus("heal_on_kill")==3*n("kibble"),"kill healing")
-	check(run.get_stat_bonus("heal_clear")==12*n("nap_mat"),"clear healing")
+	check(gun._bonus("extra_shots")==extra_shots,"extra shots")
+	check(is_equal_approx(gun._bonus("last_bite"),last_bite),"last round")
+	check(is_equal_approx(gun._multiplier("projectile_speed"),dog*mults["projectile_speed"]),"shot speed")
+	check(run.get_stat_bonus("heal_on_kill")==heal_kill,"kill healing")
+	check(run.get_stat_bonus("heal_clear")==heal_clear,"clear healing")
 	player.is_sliding = true
 	check(run.adjust_hit(80)==roundi(80*pow(.75,n("rain_boot"))),"sliding")
 	player.is_sliding = false

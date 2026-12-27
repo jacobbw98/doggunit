@@ -486,7 +486,11 @@ func get_all_stats_factor(gun_id: int = -1) -> float:
 		return get_player_all_stats_factor()
 	var amanitas := get_item_count("aminita")
 	var cubensis := get_item_count("cubensis", gun_id)
-	return pow(2.0, amanitas + cubensis)
+	var factor := pow(2.0, amanitas + cubensis)
+	for mod in run_modifiers:
+		if mod.get("stat", "") == "all" and mod.get("id", "") not in ["aminita", "cubensis"] and _modifier_applies(mod, -1, gun_id):
+			factor *= float(mod.get("multiplier", 1.0))
+	return factor
 
 func _modifier_applies(modifier: Dictionary, gun_type: int, gun_id: int) -> bool:
 	if int(modifier.get("category", PetItems.Category.GLOBAL_PASSIVE)) == PetItems.Category.DOG_INCLUSIVE:
@@ -497,11 +501,15 @@ func get_stat_multiplier(stat_name: String, gun_type: int = -1, gun_id: int = -1
 	var multiplier := 1.0
 	var flesh_bonus := 0.0
 	for mod in run_modifiers:
-		if mod.get("stat", "") == stat_name and _modifier_applies(mod, gun_type, gun_id):
+		if not _modifier_applies(mod, gun_type, gun_id):
+			continue
+		if mod.get("stat", "") == stat_name:
 			if mod.get("id", "") == "flesh":
 				flesh_bonus += float(mod.get("stack_increment", 0.1))
 			else:
 				multiplier *= float(mod.get("multiplier", 1.0))
+		if mod.get("down_stat", "") == stat_name:
+			multiplier *= float(mod.get("down_multiplier", 1.0))
 	if stat_name == "damage":
 		multiplier *= 1.0 + loyalty_stamps * .08
 	multiplier *= 1.0 + flesh_bonus
@@ -512,18 +520,26 @@ func get_stat_multiplier(stat_name: String, gun_type: int = -1, gun_id: int = -1
 
 func get_player_all_stats_factor() -> float:
 	var amanitas := get_item_count("aminita")
-	if amanitas == 0:
-		return 1.0
-	var selected: Gun = player.weapon_manager.get_current_gun() if is_instance_valid(player) else null
-	var cubensis := get_item_count("cubensis", selected.get_instance_id()) if is_instance_valid(selected) else 0
-	return pow(2.0, amanitas + cubensis)
+	var factor := 1.0
+	if amanitas > 0:
+		var selected: Gun = player.weapon_manager.get_current_gun() if is_instance_valid(player) else null
+		var cubensis := get_item_count("cubensis", selected.get_instance_id()) if is_instance_valid(selected) else 0
+		factor = pow(2.0, amanitas + cubensis)
+	for mod in run_modifiers:
+		if mod.get("stat", "") == "all" and mod.get("id", "") not in ["aminita", "cubensis"] and _modifier_applies(mod, -1, -1):
+			factor *= float(mod.get("multiplier", 1.0))
+	return factor
 
 func get_stat_bonus(stat_name: String, gun_type: int = -1, gun_id: int = -1) -> float:
 	var amount := 0.0
 	var crit_copies := 0
 	var tofu_copies := 0
 	for mod in run_modifiers:
-		if mod.get("stat", "") == stat_name and _modifier_applies(mod, gun_type, gun_id):
+		if not _modifier_applies(mod, gun_type, gun_id):
+			continue
+		if mod.get("down_stat", "") == stat_name:
+			amount += float(mod.get("down_amount", 0.0))
+		if mod.get("stat", "") == stat_name:
 			if stat_name == "crit_chance":
 				amount += float(mod.get("amount", 0.0)) * pow(0.99, crit_copies)
 				crit_copies += 1

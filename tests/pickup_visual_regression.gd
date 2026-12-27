@@ -26,7 +26,22 @@ func _run() -> void:
 	var run := TestRun.new()
 	run.player = room
 	root.add_child(run)
+	var pending_models := [
+		# Opal's 10 (model requests recorded in ITEM_CATALOG.md)
+		"hubcap_haste", "slushie_shakes", "car_fresh_tree", "jerrycan", "air_matress",
+		"fuzzy_dice", "wiper_fluid", "spare_tire", "spark_plug", "backfire_pipe",
+		# Koa's 10
+		"soggy_pretzel", "overstuffed_backpack", "turbo_leash", "marathon_whistle", "big_bark_megaphone",
+		"pocket_slingshot", "espresso_bone", "sticky_kibble", "heavy_harness", "sleepy_eyedropper",
+		# Glimmer's 20
+		"short_ribbon", "short_step", "short_bow", "short_glance", "short_bark",
+		"short_tail", "short_biscuit", "short_howl", "short_shadow", "short_key",
+		"long_ribbon", "long_step", "long_bow", "long_glance", "long_bark",
+		"long_tail", "long_biscuit", "long_howl", "long_shadow", "long_key",
+	]
 	for item in PetItems.CATALOG + PetItems.CONSUMABLES:
+		if item.id in pending_models:
+			continue
 		var model := RoomEconomy.make_model(item.id, ItemPedestal.ITEM_SIZE)
 		check(model.get_child(0).scene_file_path.ends_with(item.id + ".glb"), "Real pickup mesh for " + item.id)
 		var bounds := RoomEconomy.model_bounds(model, model.transform)

@@ -315,7 +315,7 @@ func _test_room_population() -> void:
 	RoomEconomy.populate_room(run, item_room)
 	check(_stocks(item_room).size() == 2, "Re-entering an item room cannot duplicate its two choices")
 	item_room.queue_free()
-	for seed_value in range(12):
+	for seed_value in range(48):
 		var shop := FakeRoom.new()
 		shop.room_type = RoomTypes.Type.SHOP
 		shop.room_id = 3
