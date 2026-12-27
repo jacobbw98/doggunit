@@ -85,7 +85,9 @@ void fragment() {
 		float dune = moss_noise(p*.36);
 		float grain = mix(moss_noise(p*9.),.5,smoothstep(.035,.14,pixel_size));
 		float edge = p.x*.19+p.z*.10+.62*sin(p.z*.42)+dune*.65;
-		float tide = sin(edge+.065*sin(TIME*1.7))+.13*(grain-.5);
+		// Grain jitter stays narrower than the sand/water band below, so the
+		// shoreline no longer speckles or jumps as grain fades with distance.
+		float tide = sin(edge+.065*sin(TIME*1.7))+.09*(grain-.5);
 		float ripple = sin(edge*9.+dune*4.);
 		vec3 sand = mix(vec3(.65,.31,.095),vec3(.98,.68,.34),.66*dune+.34*grain);
 		sand += .045*ripple + .12*smoothstep(.8,.94,grain);
@@ -95,10 +97,21 @@ void fragment() {
 		float glint = sin(p.x*2.+p.z*.82+TIME*.8)+sin(p.z*2.8+p.y+TIME*.63);
 		surf += vec3(.22,.31,.26)*smoothstep(1.82,2.,glint)*(1.-smoothstep(.12,.32,pixel_size));
 		surf += vec3(.09,.13,.12)*smoothstep(.93,.99,cos(wave))*(.3+.7*dune);
-		vec3 shore = mix(surf,sand,smoothstep(-.66,-.59,tide));
-		ALBEDO = .69*mix(shore,vec3(.97,1.,.91),1.-smoothstep(.033,.09,abs(tide+.64)));
+		// Shoreline readability, shader-only: a wet-sand band just above the
+		// waterline and a wider sand/water blend, instead of one hard line.
+		// Water is smoother than sand, so the sun picks it out by sheen alone.
+		float shore_mix = smoothstep(-.74,-.46,tide);
+		float wet = 1.0 - smoothstep(-.68,-.38,tide);
+		sand *= 1.0 - .30*wet;
+		sand = mix(sand, vec3(.52,.38,.22), .35*wet);
+		vec3 shore = mix(surf,sand,shore_mix);
+		// Main foam line, widened so it survives at distance, plus a fainter
+		// second break further into the water to read water vs. sand at a glance.
+		float foam = 1.0 - smoothstep(.05,.15,abs(tide+.64));
+		float foam2 = (1.0 - smoothstep(.06,.18,abs(tide+.86))) * .4;
+		ALBEDO = .69*mix(shore,vec3(.97,1.,.91),max(foam,foam2));
 		EMISSION = ALBEDO*.14;
-		ROUGHNESS = .9;
+		ROUGHNESS = mix(.38,.9,shore_mix);
 	} else {
 	// Seamless object-space moss with fine detail filtered out below pixel scale.
 	float cushions = moss_noise(p * 0.62);
