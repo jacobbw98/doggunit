@@ -382,7 +382,7 @@ func _show_pause() -> void:
 	content.add_child(scroll)
 	scroll.add_child(inventory)
 	content.add_child(KennelUI.label("ACTIVE: %s   ·   BONES %d   ·   BOMBS %d   ·   KEYS %d" % [run.active_item.get("name", "Empty"), run.bones, run.bombs, run.keys], 20, KennelUI.MINT))
-	content.add_child(KennelUI.label("WASD  Move   •   Space  Jump   •   Ctrl  Slide   •   1–3  Switch pup   •   Left click  Bark   •   R  Reload",20))
+	content.add_child(KennelUI.label("WASD  Move   •   Space  Jump   •   Ctrl/C  Slide   •   1–3  Swap pup   •   Left click  Bark   •   R  Reload",20))
 	content.add_child(KennelUI.label("F  Interact   •   E  Active item   •   G  Bomb   •   Q  Sniff   •   M  Music   •   Esc  Resume",20))
 	var sound := get_tree().get_first_node_in_group("soundscape")
 	if sound:

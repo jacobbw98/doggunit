@@ -370,4 +370,4 @@ func hint() -> String:
 		var king := get_tree().get_first_node_in_group("bosses")
 		if king and king.boss_phase == 2:
 			guide = "Sidestep the charge. Jump the shockwave!"
-	return guide + "\nWASD   MOVE     •     SPACE   JUMP   •   CTRL   SLIDE   •   R   RELOAD"
+	return guide + "\nWASD  MOVE  •  SPACE  JUMP  •  CTRL/C  SLIDE  •  R  RELOAD"
