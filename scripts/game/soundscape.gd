@@ -37,7 +37,7 @@ func _ready() -> void:
 	run.item_acquired.connect(func(_item): cue("item"))
 	run.combat_cleared.connect(cue.bind("clear"))
 	cues = {"bone": _bells([1046,1318],.045), "ready": _bells([660,880],.055), "item": _bells([784,1175,1568],.075),
-		"clear": _bells([523,659,784,1046],.10)}
+		"clear": _bells([523,659,784,1046],.10), "hurt": _thud()}
 	add_child(music)
 	music.volume_db = -11
 	for i in 8:
@@ -153,5 +153,25 @@ func _bells(notes: Array, interval: float) -> AudioStreamWAV:
 			var envelope := minf(1.,t*300.)*exp(-21.*t)*minf(1.,(.22-t)*100.)
 			sample += envelope*(sin(phase)+.19*sin(phase*2.01))
 		samples.encode_s16(i*2,roundi(sample*8800.))
+	clip.data = samples
+	return clip
+
+func _thud() -> AudioStreamWAV:
+	# Low thud for when a pup takes a hit: distinct from the bright
+	# mallet cues, so damage reads by ear before the flash fades.
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = 22050
+	var frames := int(.18 * clip.mix_rate)
+	var samples := PackedByteArray()
+	samples.resize(frames * 2)
+	var phase := 0.
+	for i in frames:
+		var t := float(i) / clip.mix_rate
+		var freq := lerpf(120., 55., minf(1., t * 9.))
+		phase += TAU * freq / clip.mix_rate
+		var envelope := minf(1., t * 240.) * exp(-26. * t) * minf(1., (.18 - t) * 80.)
+		var snap := 0. if t > .015 else (randf() * 2. - 1.) * (1. - t / .015) * .35
+		samples.encode_s16(i * 2, roundi((envelope * sin(phase) + snap) * 8800.))
 	clip.data = samples
 	return clip

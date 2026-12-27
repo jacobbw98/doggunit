@@ -632,7 +632,7 @@ func take_damage(amount: int, damage_type: GunTypes.Type = GunTypes.Type.EXPLOSI
 	var sound := get_tree().get_first_node_in_group("soundscape")
 	if sound and amount > 0:
 		sound.hurt = .82
-		sound.impact(1)
+		sound.cue("hurt")
 	current_health -= amount
 	current_health = max(current_health, 0)
 	

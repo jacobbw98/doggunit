@@ -37,7 +37,8 @@ $suites = @(
     'portal_lock_integration',
     'portal_combat_entry_regression',
     'enemy_portal_containment_regression',
-    'minimap_targeting_regression'
+    'minimap_targeting_regression',
+    'hurt_cue_regression'
 )
 $failed = @()
 foreach ($suite in $suites) {
