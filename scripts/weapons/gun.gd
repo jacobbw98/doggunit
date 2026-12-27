@@ -492,7 +492,7 @@ func _bonus(stat: String) -> float:
 	return run.get_stat_bonus(stat, stats.gun_type, get_instance_id()) if run and stats else 0.0
 
 func get_magazine_size() -> int:
-	return roundi((stats.max_ammo + _bonus("ammo")) * _all_stats_factor()) if stats else 0
+	return maxi(1, roundi((stats.max_ammo + _bonus("ammo")) * _all_stats_factor())) if stats else 0
 
 func get_crit_chance() -> float:
 	return maxf(0.0, (stats.get_scaled_crit_chance() + _bonus("crit_chance")) * _all_stats_factor()) if stats else 0.0

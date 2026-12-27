@@ -443,8 +443,9 @@ func acquire_item(item: Dictionary) -> bool:
 			acquired["dog_name"] = selected_gun.stats.gun_name
 		run_modifiers.append(acquired)
 		_apply_player_modifiers()
-		if acquired.get("stat", "") == "ammo" and is_instance_valid(selected_gun):
-			selected_gun.current_ammo = mini(selected_gun.get_magazine_size(), selected_gun.current_ammo + int(acquired.get("amount", 0)))
+		if is_instance_valid(selected_gun) and (acquired.get("stat", "") == "ammo" or acquired.get("down_stat", "") == "ammo"):
+			var refill := int(acquired.get("amount", 0)) if acquired.get("stat", "") == "ammo" else 0
+			selected_gun.current_ammo = mini(selected_gun.get_magazine_size(), selected_gun.current_ammo + refill)
 			selected_gun.ammo_changed.emit(selected_gun.current_ammo, selected_gun.get_magazine_size())
 	var acquired_name := str(acquired.get("name", "Treat"))
 	_refresh_item_visuals()

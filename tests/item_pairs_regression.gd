@@ -130,6 +130,20 @@ func _run() -> void:
 			ids.assign([item.id,second.id])
 			verify()
 		await process_frame
+	run.run_modifiers.clear()
+	run._apply_player_modifiers()
+	ids.assign(["pocket_slingshot"])
+	gun.refill_magazine()
+	for copies in range(1, 7):
+		check(run.acquire_item(PetItems.find_item("pocket_slingshot")), "stack slingshot")
+		var expected := maxi(1, gun.stats.max_ammo - copies * 6)
+		check(gun.current_ammo == expected and gun.get_magazine_size() == expected, "no overfull or empty magazine")
+		check(gun._bonus("extra_shots") == copies, "extra pellets keep stacking")
+	gun.current_ammo = 0
+	gun.reload()
+	check(gun.is_reloading, "one-round magazine can reload")
+	gun.refill_magazine()
+	check(gun.current_ammo == 1, "one usable round after refill")
 	_mixed_volley()
 	print("Catalog cases ",cases," failures ",failures)
 	level.free()
