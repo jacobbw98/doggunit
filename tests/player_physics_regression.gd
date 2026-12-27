@@ -45,11 +45,17 @@ func _run() -> void:
 	var moving_player = load("res://scenes/player/player.tscn").instantiate()
 	root.add_child(moving_player)
 	moving_player.set_physics_process(false)
+	moving_player.jump_buffer = 0.11
+	moving_player.edge_grace = 0.075
+	moving_player.bhop_window_timer = 0.05
+	moving_player.was_grounded_last_frame = true
 	moving_player.fly_mode = true
 	check(is_equal_approx(moving_player.walk_speed, 8.0), "Default movement must use the former 8 m/s sprint speed")
 	Input.action_press("move_forward")
 	await physics_frame
 	moving_player._physics_process(1.0 / 60.0)
+	check(moving_player.jump_buffer == 0.0 and moving_player.edge_grace == 0.0, "Flight must discard buffered jumps and edge grace")
+	check(not moving_player.was_grounded_last_frame and moving_player.bhop_window_timer == 0.0, "Flight must clear landing history")
 	var regular_speed: float = moving_player.velocity.length()
 	var shift := InputEventKey.new()
 	shift.keycode = KEY_SHIFT

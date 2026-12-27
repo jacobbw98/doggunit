@@ -157,6 +157,10 @@ func reset_motion(up: Vector3, facing: Vector3) -> void:
 	external_velocity = Vector3.ZERO
 	current_momentum = 0.0
 	is_sliding = false
+	_clear_jump_state()
+
+func _clear_jump_state() -> void:
+	bhop_window_timer = 0.0
 	jump_buffer = 0.0
 	edge_grace = 0.0
 	was_grounded_last_frame = false
@@ -185,6 +189,8 @@ func _physics_process(delta: float) -> void:
 func _physics_process_3d(delta: float, direction: Vector3, speed: float, raw_input: Vector3 = Vector3.ZERO) -> void:
 	var controls_enabled := frozen_timer <= 0.0
 	if fly_mode:
+		# Flight must not bank a jump or ledge grace until walking resumes.
+		_clear_jump_state()
 		# Fly mode - simple free movement with standard Y-up orientation
 		# Gradually lerp orientation to world up (prevents jarring snap)
 		var current_up := global_transform.basis.y
