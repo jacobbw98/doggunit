@@ -285,6 +285,7 @@ func _spawn_projectile(origin: Vector3, direction: Vector3, is_crit: bool, w_pos
 	projectile.gun_stats = stats.duplicate() as GunStats
 	projectile.gun_stats.knockback_force *= _all_stats_factor()
 	
+	_apply_chew_toys(projectile, is_crit)
 	# Apply crit damage
 	if is_crit:
 		projectile.damage *= pow(stats.get_scaled_crit_damage() * _all_stats_factor(), crit_tiers)
@@ -302,6 +303,40 @@ func _spawn_projectile(origin: Vector3, direction: Vector3, is_crit: bool, w_pos
 	else:
 		projectile.queue_free()
 		print("[Gun] Error: Could not add projectile to scene")
+
+# Ammo has already been spent. Only this pup's toys affect the launched shot.
+func _apply_chew_toys(shot: Projectile, critical: bool) -> void:
+	var run := get_tree().get_first_node_in_group("run_manager")
+	if not run:
+		return
+	for toy in run.run_modifiers:
+		if toy.get("stat", "") != "chew_toy" or toy.get("gun_id", -1) != get_instance_id():
+			continue
+		match toy.id:
+			"rubber_moon":
+				shot.bounce_count += 2
+				shot.damage *= 0.75
+			"clingy_sock":
+				shot.homing_strength += 5.0
+				shot.speed *= 0.7
+			"brick_duck":
+				shot.damage *= 1.6
+				shot.speed *= 0.5
+			"fuse_mouse":
+				shot.damage *= 2.0
+				shot.lifetime *= 0.5
+			"windup_hare":
+				shot.speed *= 2.0
+				shot.damage *= 0.8
+			"dinner_gong": shot.damage *= 3.0 if current_ammo == 0 else 0.9
+			"see_saw": shot.damage *= 1.8 if current_ammo % 2 == 0 else 0.5
+			"lucky_tooth": shot.damage *= 2.0 if critical else 0.9
+			"sugar_rocket": shot.damage *= 4.0 if current_ammo == get_magazine_size() - 1 else 0.88
+			"panic_pickle":
+				if current_ammo < 3:
+					shot.bounce_count += 3
+				else:
+					shot.speed *= 0.8
 
 func reload() -> void:
 	if not stats or is_reloading or current_ammo >= get_magazine_size():

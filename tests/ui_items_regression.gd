@@ -91,9 +91,9 @@ func _run() -> void:
 		family_counts[item.category] += 1
 		# This fixture verifies the original passive interactions in isolation;
 		# legendary all-stat and new modifier combinations have focused tests.
-		if item.kind == "passive" and item.id not in ["boneswarm", "bounce", "homing", "flesh", "tofu", "aminita", "cubensis", "lazer"]:
+		if item.kind == "passive" and item.get("stat", "") != "chew_toy" and item.id not in ["boneswarm", "bounce", "homing", "flesh", "tofu", "aminita", "cubensis", "lazer"]:
 			run.add_modifier(item)
-	check(family_counts[PetItems.Category.GLOBAL_PASSIVE] == 15 and family_counts[PetItems.Category.DOG_INCLUSIVE] == 10 and family_counts[PetItems.Category.ACTIVE] == 3, "Twenty-five passives and three actives have explicit families")
+	check(family_counts[PetItems.Category.GLOBAL_PASSIVE] == 15 and family_counts[PetItems.Category.DOG_INCLUSIVE] == 20 and family_counts[PetItems.Category.ACTIVE] == 3, "Thirty-five passives and three actives have explicit families")
 	check(run.player.max_health == 125, "Cone increases maximum health")
 	check(run.player.walk_speed > base_speed and run.player.jump_velocity > 9.0, "Zoomies and collar affect movement")
 	check(is_equal_approx(gun._multiplier("damage"), 1.5), "Damage upgrade reaches equipped gun")

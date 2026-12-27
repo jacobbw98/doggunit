@@ -34,11 +34,12 @@ func _run() -> void:
 	var inventory: WeaponManager = run.player.weapon_manager
 	var selected: Gun = inventory.get_current_gun()
 	var other: Gun = inventory.guns[1]
+	_chew_toys(run, selected, other)
 	var counts := {PetItems.Category.GLOBAL_PASSIVE: 0, PetItems.Category.DOG_INCLUSIVE: 0, PetItems.Category.ACTIVE: 0}
 	for item in PetItems.CATALOG:
 		check(counts.has(item.category), "%s has one of three categories" % item.id)
 		counts[item.category] += 1
-	check(counts.values() == [15, 10, 3], "Expanded catalog has fifteen global, ten pup-specific and three active items")
+	check(counts.values() == [15, 20, 3], "Expanded catalog has fifteen global, twenty pup-specific and three active items")
 	check(run.acquire_item(PetItems.find_item("biscuit")), "Global passive is collected")
 	check(is_equal_approx(selected._multiplier("damage"), 1.5) and is_equal_approx(other._multiplier("damage"), 1.5), "Global damage applies to all dogs")
 	run.acquire_item(PetItems.find_item("squeaker"))
@@ -192,3 +193,41 @@ func _room_bones(room_id: int) -> Array:
 		if not bone.is_queued_for_deletion() and bone.room_id == room_id:
 			result.append(bone)
 	return result
+
+func _chew_toys(run, pup: Gun, other: Gun) -> void:
+	# Two copies must compound both halves of each bargain, on this pup only.
+	# ID, rounds after trigger, crit, damage factor, speed factor, bounces, steering, life factor.
+	for row in [
+		["rubber_moon", 5, false, 0.75, 1., 2, 0, 1.],
+		["clingy_sock", 5, false, 1., 0.7, 0, 5, 1.],
+		["brick_duck", 5, false, 1.6, 0.5, 0, 0, 1.],
+		["fuse_mouse", 5, false, 2., 1., 0, 0, 0.5],
+		["windup_hare", 5, false, 0.8, 2., 0, 0, 1.],
+		["dinner_gong", 0, false, 3., 1., 0, 0, 1.],
+		["dinner_gong", 1, false, 0.9, 1., 0, 0, 1.],
+		["see_saw", 2, false, 1.8, 1., 0, 0, 1.],
+		["see_saw", 1, false, 0.5, 1., 0, 0, 1.],
+		["lucky_tooth", 1, true, 2., 1., 0, 0, 1.],
+		["lucky_tooth", 1, false, 0.9, 1., 0, 0, 1.],
+		["sugar_rocket", pup.get_magazine_size()-1, false, 4., 1., 0, 0, 1.],
+		["sugar_rocket", 1, false, 0.88, 1., 0, 0, 1.],
+		["panic_pickle", 2, false, 1., 1., 3, 0, 1.],
+		["panic_pickle", 3, false, 1., 0.8, 0, 0, 1.],
+	]:
+		var toy := PetItems.find_item(row[0]).duplicate()
+		toy.gun_id = pup.get_instance_id()
+		run.run_modifiers.append(toy)
+		run.run_modifiers.append(toy)
+		var ammo := pup.current_ammo
+		pup.current_ammo = row[1]
+		var shot := Projectile.new()
+		shot.damage = 1.0
+		shot.speed = 1.0
+		shot.lifetime = 1.0
+		other._apply_chew_toys(shot, row[2])
+		pup._apply_chew_toys(shot, row[2])
+		check(is_equal_approx(shot.damage, pow(row[3], 2)) and is_equal_approx(shot.speed, pow(row[4], 2)) and shot.bounce_count == row[5]*2 and shot.homing_strength == row[6]*2 and is_equal_approx(shot.lifetime, pow(row[7], 2)), "Two copies on one dog: " + row[0])
+		shot.free()
+		pup.current_ammo = ammo
+		run.run_modifiers.pop_back()
+		run.run_modifiers.pop_back()
