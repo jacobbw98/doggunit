@@ -23,6 +23,8 @@ var quiet := false
 var reduced := false
 const PREFS := "user://presentation.cfg"
 var cues := {}
+var danger_player := AudioStreamPlayer.new()
+var danger_loop: AudioStreamWAV
 var lint := CPUParticles3D.new()
 @onready var run = $"../RunManager"
 @onready var player = $"../Player"
@@ -35,9 +37,15 @@ func _ready() -> void:
 		quiet = prefs.get_value("sound","quiet",false)
 		reduced = prefs.get_value("screen","reduced",false)
 	run.item_acquired.connect(func(_item): cue("item"))
-	run.combat_cleared.connect(cue.bind("clear"))
+	run.combat_cleared.connect(_on_combat_cleared)
 	cues = {"bone": _bells([1046,1318],.045), "ready": _bells([660,880],.055), "item": _bells([784,1175,1568],.075),
-		"clear": _bells([523,659,784,1046],.10), "hurt": _thud()}
+		"clear": _bells([523,659,784,1046],.10), "hurt": _thud(), "recover": _breath()}
+	danger_loop = _heartbeat()
+	# Danger heartbeat: a low loop that starts when the player drops below
+	# 40% health and stops when they recover above it (or when combat ends).
+	danger_player.stream = danger_loop
+	danger_player.volume_db = -14.
+	add_child(danger_player)
 	add_child(music)
 	music.volume_db = -11
 	for i in 8:
@@ -102,6 +110,12 @@ func _process(delta: float) -> void:
 	var bass := meter.get_magnitude_for_frequency_range(36,185).length() if meter else 0.
 	var highs := meter.get_magnitude_for_frequency_range(250,5500).length() if meter else 0.
 	react(delta,bass,highs)
+	if is_instance_valid(player):
+		var low: bool = player.max_health > 0 and float(player.current_health)/float(player.max_health) < .4
+		if low and not danger_player.playing:
+			danger_player.play()
+		elif not low and danger_player.playing:
+			danger_player.stop()
 	clock += delta * (1.3 + gust * 2.)
 	lint.gravity = player.global_basis * Vector3(.42+gust*2.,.16*sin(clock),.24)
 	grade.set_shader_parameter("pulse",0. if reduced else pulse)
@@ -155,6 +169,63 @@ func _bells(notes: Array, interval: float) -> AudioStreamWAV:
 		samples.encode_s16(i*2,roundi(sample*8800.))
 	clip.data = samples
 	return clip
+
+# A low two-beat heartbeat (lub-dub) on a 0.9s loop, synthesized as a
+# decaying low sine burst so it can run under the floor music.
+func _heartbeat() -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = 22050
+	clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	clip.loop_begin = 0
+	clip.loop_end = int(.9*clip.mix_rate)
+	var frames := clip.loop_end
+	var samples := PackedByteArray()
+	samples.resize(frames*2)
+	for i in frames:
+		var t := float(i)/clip.mix_rate
+		var sample := 0.
+		for beat in [0., .28]:
+			var bt: float = t - float(beat)
+			if bt >= 0. and bt < .18:
+				sample += exp(-28.*bt)*sin(TAU*55.*bt)*.9
+		var value := int(clampf(sample,-1.,1.)*32767.)
+		samples.encode_s16(i*2, value)
+	clip.data = samples
+	return clip
+
+# A relieved breath: a soft, slow swelling noise burst with a gentle
+# descending tone, played when a fight ends and the player can breathe.
+func _breath() -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = 22050
+	var frames := int(.8*clip.mix_rate)
+	var samples := PackedByteArray()
+	samples.resize(frames*2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var smooth := 0.
+	for i in frames:
+		var t := float(i)/clip.mix_rate
+		var env := sin(PI*clampf(t/.8,0.,1.))
+		smooth = lerpf(smooth, rng.randf_range(-1.,1.), .12)
+		var tone := sin(TAU*(300.-140.*t/.8)*t)*.25
+		var value := int(clampf(env*(smooth*.5+tone),-1.,1.)*32767.)
+		samples.encode_s16(i*2, value)
+	clip.data = samples
+	return clip
+
+# The moment the dog can stop worrying: combat clears, the heartbeat
+# stops, and a relieved breath plays over the clear chime.
+func _on_combat_cleared() -> void:
+	stop_danger()
+	cue("clear")
+	cue("recover")
+
+func stop_danger() -> void:
+	if danger_player.playing:
+		danger_player.stop()
 
 func _thud() -> AudioStreamWAV:
 	# Low thud for when a pup takes a hit: distinct from the bright
