@@ -171,6 +171,13 @@ func _create_mascot_visual() -> bool:
 	add_child(fill)
 	return true
 
+func _play_cue(id: String) -> void:
+	if not is_inside_tree():
+		return
+	var sound := get_tree().get_first_node_in_group("soundscape")
+	if sound and sound.has_method("cue"):
+		sound.cue(id)
+
 func _animate_dog_shot() -> void:
 	var sound := get_tree().get_first_node_in_group("soundscape")
 	if sound:
@@ -225,6 +232,7 @@ func fire(origin: Vector3, direction: Vector3, w_position: float = 0.0) -> void:
 		return
 	
 	if current_ammo <= 0:
+		_play_cue("empty")
 		reload()
 		return
 	
@@ -359,6 +367,7 @@ func reload() -> void:
 	_reload_treat.layers = MAPPO_RENDER_LAYER
 	_reload_treat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	reload_started.emit(reload_duration + _reload_delay)
+	_play_cue("reload_start")
 	_animate_reload()
 
 func _animate_reload() -> void:
@@ -408,6 +417,7 @@ func _finish_reload() -> void:
 	_reload_treat = null
 	current_ammo = get_magazine_size()
 	ammo_changed.emit(current_ammo, get_magazine_size())
+	_play_cue("reload_finish")
 	gun_reloaded.emit()
 
 func refill_magazine() -> void:

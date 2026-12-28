@@ -7,6 +7,7 @@ const SCORE = [
 ]
 const HITS = [preload("res://assets/music/pluck.ogg"), preload("res://assets/music/crunch.ogg"),
 	preload("res://assets/music/pop.ogg")]
+const COMBAT_CUES = preload("res://scripts/game/combat_cues.gd")
 # Skip the silent mixer for dedicated headless tests and servers.
 var playback := DisplayServer.get_name() != "headless" or AudioServer.get_driver_name() != "Dummy"
 var music := AudioStreamPlayer.new()
@@ -40,6 +41,7 @@ func _ready() -> void:
 	run.combat_cleared.connect(_on_combat_cleared)
 	cues = {"bone": _bells([1046,1318],.045), "ready": _bells([660,880],.055), "item": _bells([784,1175,1568],.075),
 		"clear": _bells([523,659,784,1046],.10), "hurt": _thud(), "recover": _breath()}
+	cues.merge(COMBAT_CUES.build_all())
 	danger_loop = _heartbeat()
 	# Danger heartbeat: a low loop that starts when the player drops below
 	# 40% health and stops when they recover above it (or when combat ends).
@@ -141,7 +143,7 @@ func save_preferences() -> void:
 	prefs.save(PREFS)
 
 func cue(id: String) -> void:
-	if not playback:
+	if not playback or not cues.has(id):
 		return
 	var voice := voices[next]
 	next = (next+1)%voices.size()

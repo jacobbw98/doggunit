@@ -65,6 +65,7 @@ func switch_to_weapon(index: int) -> void:
 	if guns[index].get_meta("on_walkies", false):
 		return
 	
+	var previous_index := current_gun_index
 	# Hide current gun
 	if current_gun_index >= 0 and guns[current_gun_index] and not guns[current_gun_index].get_meta("on_walkies", false):
 		guns[current_gun_index].visible = false
@@ -75,6 +76,10 @@ func switch_to_weapon(index: int) -> void:
 	guns[current_gun_index].visible = true
 	
 	weapon_switched.emit(current_gun_index, guns[current_gun_index])
+	if previous_index >= 0 and previous_index != index and is_inside_tree():
+		var sound := get_tree().get_first_node_in_group("soundscape")
+		if sound and sound.has_method("cue"):
+			sound.cue("swap_pup")
 
 func get_current_gun() -> Gun:
 	if current_gun_index < 0 or current_gun_index >= MAX_GUNS:
