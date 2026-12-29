@@ -40,7 +40,8 @@ $suites = @(
     'minimap_targeting_regression',
     'hurt_cue_regression',
     'danger_recover_regression',
-    'pup_handling_cues_regression'
+    'pup_handling_cues_regression',
+    'koa_playtest_probe'
 )
 $failed = @()
 foreach ($suite in $suites) {
